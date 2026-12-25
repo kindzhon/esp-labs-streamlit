@@ -1,0 +1,1413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0f1513; color: #e6ecf5; }
+  body { font-family: "Archivo", "Helvetica Neue", Arial, sans-serif; font-size: 13px; }
+  #app { padding: 12px; }
+  .sim { display: flex; flex-direction: column; gap: 10px; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(250px, .95fr); gap: 12px; align-items: start; }
+  .stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .stage { background: #161e1b; border: 1px solid #2b3833; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; align-items: center; min-width: 0; }
+  .stage > .term { width: 100%; max-width: 460px; }
+  .stage > .row { justify-content: center; }
+  .screen { background: #0c121c; border: 9px solid #1c2733; border-radius: 14px; box-shadow: 0 10px 24px -16px #000; width: min(100%, 480px); overflow: hidden; }
+  .screen canvas { display: block; width: 100%; height: auto; }
+  .screen.small { width: min(100%, 360px); }
+  .caption { font-size: 11.5px; color: #9aaba4; line-height: 1.45; text-align: center; max-width: 480px; }
+  .flag { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; color: #8fa39a; }
+  .term { background: #101614; border: 1px solid #24312c; border-radius: 10px; overflow: hidden; min-width: 0; }
+  .term-title { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; color: #8fa39a; padding: 6px 10px; border-bottom: 1px solid #24312c; background: #0c1210; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .term-log { height: 148px; overflow-y: auto; padding: 8px 10px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: #cfe0d8; }
+  .term.tall .term-log { height: 190px; }
+  .term-line { display: block; }
+  .term-line.info { color: #6fd3a1; }
+  .term-line.warn { color: #f0b85a; }
+  .term-line.err { color: #ff7a6e; }
+  .term-line.you { color: #ffffff; font-weight: 600; }
+  .term-line.dim { color: #71877d; }
+  .term-form { display: flex; border-top: 1px solid #24312c; }
+  .term-form input { flex: 1; min-width: 0; background: #0c121c; border: 0; color: #e6ecf5; padding: 8px 10px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; outline: none; }
+  .term-form button { background: #1f7a4a; color: #fff; border: 0; padding: 0 13px; font-weight: 600; font-size: 11.5px; cursor: pointer; }
+  .term-form button:hover { background: #17643c; }
+  button.btn { background: #1c2733; color: #dbe6f2; border: 1px solid #33465e; border-radius: 7px; padding: 5px 10px; font-family: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; line-height: 1.25; }
+  button.btn:hover { border-color: #5aa0ff; }
+  button.btn.on { background: #1f7a4a; border-color: #2f9e6a; color: #fff; }
+  button.btn:disabled { opacity: .5; cursor: default; }
+  button.boot { background: #2b3331; color: #fff; border: 1px solid #56645f; border-radius: 9px; padding: 7px 14px; font-weight: 800; font-size: 11px; letter-spacing: .06em; cursor: pointer; box-shadow: 0 3px 0 #0b1310; }
+  button.boot:active, button.boot.down { transform: translateY(2px); box-shadow: 0 1px 0 #0b1310; }
+  input[type="text"], input[type="range"], select { font-family: inherit; }
+  .phone { background: #f3f5f7; color: #18221f; border-radius: 20px; border: 5px solid #2b3331; padding: 10px 12px 14px; width: 205px; flex: none; font-size: 12px; }
+  .phone .bar { text-align: center; font-family: ui-monospace, monospace; font-size: 10.5px; color: #56645f; padding-bottom: 6px; border-bottom: 1px solid #d6dcd9; margin-bottom: 8px; }
+  .phone label { display: block; font-size: 10.5px; font-weight: 600; color: #56645f; margin: 7px 0 3px; text-transform: uppercase; letter-spacing: .05em; }
+  .phone input[type="text"] { width: 100%; padding: 6px 8px; border: 1px solid #c9d2ce; border-radius: 7px; font-size: 12px; }
+  .phone input[type="range"] { width: 100%; }
+  .phone .pbtn { display: block; width: 100%; margin-top: 7px; padding: 7px; border-radius: 8px; border: 0; background: #1f7a4a; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; }
+  .phone .views { display: flex; flex-wrap: wrap; gap: 4px; }
+  .phone .views button { flex: 1; padding: 4px 2px; font-size: 10px; border-radius: 6px; border: 1px solid #c9d2ce; background: #fff; color: #33413c; cursor: pointer; }
+  .phone .views button[aria-pressed="true"] { background: #18221f; color: #fff; border-color: #18221f; }
+  .ledbox { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .rgb-led { width: 74px; height: 74px; border-radius: 50%; background: #333; box-shadow: 0 0 0 8px #1c2733; transition: background .05s linear; }
+  .mini-board { width: 100%; max-width: 460px; }
+  .mini-board svg { width: 100%; height: auto; display: block; }
+  .meters { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; width: 100%; max-width: 480px; }
+  .meter { background: #161e1b; border: 1px solid #2b3833; border-radius: 9px; padding: 7px 9px; text-align: center; }
+  .meter .v { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 600; color: #5ae6be; }
+  .meter .k { font-size: 10px; color: #8fa39a; margin-top: 1px; }
+  .fieldbtns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { font-family: ui-monospace, monospace; font-size: 10.5px; padding: 2px 7px; border-radius: 99px; background: #1c2733; color: #9fb3c8; border: 1px solid #2c3b4f; }
+  @media (max-width: 640px) { .split { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+const CFG = /*__CFG__*/ null;
+const L = CFG.labels || {};
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function $(sel, root) { return (root || document).querySelector(sel); }
+function $$(sel, root) { return Array.from((root || document).querySelectorAll(sel)); }
+function now() { return performance.now(); }
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function make(tag, cls, html) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (html != null) n.innerHTML = html;
+  return n;
+}
+
+// ------------------------------------------------------------------ terminal
+function makeTerminal(title, opts) {
+  opts = opts || {};
+  const wrap = make("div", "term" + (opts.tall ? " tall" : ""));
+  wrap.innerHTML = '<div class="term-title">' + esc(title) + '</div><div class="term-log"></div>';
+  const log = $(".term-log", wrap);
+  const api = {
+    wrap: wrap,
+    log: log,
+    line: function (text, tone) {
+      const d = document.createElement("span");
+      d.className = "term-line " + (tone || "plain");
+      d.textContent = text;
+      log.appendChild(d);
+      log.scrollTop = log.scrollHeight;
+      while (log.childNodes.length > 400) log.removeChild(log.firstChild);
+    },
+    lines: function (arr) { (arr || []).forEach(x => api.line(x[0], x[1])); },
+    you: function (text) { api.line("> " + text, "you"); },
+    clear: function () { log.innerHTML = ""; },
+    onCommand: function (fn) {
+      const form = make("form", "term-form");
+      form.innerHTML = '<input type="text" autocomplete="off" spellcheck="false" placeholder="' + esc(L.typeCmd || "Type a command…") + '"><button type="submit">' + esc(L.run || "Run") + "</button>";
+      const input = $("input", form);
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const v = input.value.trim();
+        if (!v) return;
+        input.value = "";
+        fn(v);
+      });
+      wrap.appendChild(form);
+      return input;
+    }
+  };
+  return api;
+}
+
+// ------------------------------------------------------------------ generic command engine
+function expandCommand(cmd) {
+  let c = String(cmd || "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  if (!c) return [];
+  const out = [c];
+  c.split(/\s*\/\s*|\s*,\s*then\s+|\s*,\s*/).forEach(function (p) {
+    p = p.trim();
+    if (p && out.indexOf(p) < 0) out.push(p);
+  });
+  return out;
+}
+function patternFor(v) {
+  let p = v.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  p = p.replace(/&lt;[^&]+&gt;/g, ".+").replace(/<[^>]+>/g, ".+");
+  return new RegExp("^" + p + "$");
+}
+function makeCommands(commands, term, custom) {
+  const table = [];
+  (commands || []).forEach(function (c) {
+    expandCommand(c.cmd).forEach(function (v) {
+      table.push({ raw: v.toLowerCase(), re: patternFor(v), entry: c });
+    });
+  });
+  function run(raw) {
+    const input = String(raw || "").trim();
+    if (!input) return;
+    term.you(input);
+    if (custom && custom(input)) return;
+    const low = input.toLowerCase().replace(/\s+/g, " ");
+    let hit = table.find(function (t) { return t.raw === low; });
+    if (!hit) hit = table.find(function (t) { return t.re.test(low); });
+    if (hit) {
+      term.line(hit.entry.see || "", "info");
+      if (hit.entry.fix) term.line("If not: " + hit.entry.fix, "dim");
+      return;
+    }
+    if (low === "help" || low === "?") {
+      const list = [];
+      (commands || []).forEach(function (c) { if (c.where !== "mac") list.push(c.cmd); });
+      term.line("Commands: " + list.slice(0, 18).join(" | "), "plain");
+      return;
+    }
+    term.line("[W] unknown command '" + input + "' — try one of the buttons above, or type help", "warn");
+  }
+  return { run: run, table: table };
+}
+function quickButtons(commands, engine, opts) {
+  opts = opts || {};
+  const row = make("div", "row");
+  const seen = {};
+  let count = 0;
+  (commands || []).forEach(function (c) {
+    if (count >= (opts.max || 6)) return;
+    const label = c.cmd.replace(/^\(|\)$/g, "");
+    if (!label || seen[label]) return;
+    if (c.where === "mac") return;
+    if (opts.skip && opts.skip(c)) return;
+    if (c.where === "app" && !opts.includeApp) return;
+    if (c.where === "phone" && !opts.includePhone) return;
+    if (opts.handsOnly && c.where !== "hands") return;
+    seen[label] = true;
+    count++;
+    const b = make("button", "btn", esc(label.length > 30 ? label.slice(0, 29) + "…" : label));
+    b.type = "button";
+    b.title = label;
+    b.addEventListener("click", function () { engine.run(c.cmd); });
+    row.appendChild(b);
+  });
+  return row;
+}
+
+// ------------------------------------------------------------------ small canvas helpers
+function ctx2d(canvas) { return canvas.getContext("2d"); }
+function makeCanvas(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w || 320; c.height = h || 170;
+  return c;
+}
+function T(g, x, y, s, col, font, align) {
+  g.font = font || "11px ui-monospace, Menlo, Consolas, monospace";
+  g.fillStyle = col || "#e6ecf5";
+  g.textAlign = align || "left";
+  g.fillText(String(s), x, y);
+  g.textAlign = "left";
+}
+const SC = {
+  paper: "#0c121c", grid: "#1e2e42", trace: "#5ae6be", ink: "#e6ecf5", muted: "#788ca5",
+  amber: "#ffb03c", coral: "#ff6054", dim: "#222e3e", indigo: "#10162a", blue: "#5aa0ff",
+  violet: "#b082ff", pink: "#ff80c8", teal: "#2fd5c4", ok: "#6fd3a1"
+};
+function screenFrame(title) {
+  const stage = make("div", "stage");
+  const scr = make("div", "screen");
+  const canvas = makeCanvas(320, 170);
+  scr.appendChild(canvas);
+  stage.appendChild(scr);
+  return { stage: stage, screen: scr, canvas: canvas };
+}
+
+// ================================================================== WIDGET: usb
+function bootUsb(root) {
+  const sim = make("div", "sim");
+  const split = make("div", "split");
+  const left = make("div", "stack");
+  left.innerHTML = '<div class="stage" style="align-items:stretch"><div class="caption" style="text-align:left;max-width:none">' +
+    '<b style="color:#e6ecf5">USB-C on the DevKitC-1</b><br>Plug a <b>data</b> cable into the port labelled <b>COM</b> (UART). The other port is the chip\'s native USB.</div>' +
+    '<div class="mini-board"><svg viewBox="0 0 460 150">' +
+    '<rect x="40" y="26" width="380" height="98" rx="10" fill="#14201c" stroke="#2a3a34" stroke-width="2"/>' +
+    '<rect x="70" y="46" width="150" height="58" rx="4" fill="#2b3331" stroke="#56645f"/>' +
+    '<text x="145" y="79" fill="#9aaba4" font-size="10" text-anchor="middle" font-family="monospace">ESP32-S3-WROOM</text>' +
+    '<rect x="330" y="42" width="34" height="24" rx="5" fill="#56645f"/><text x="347" y="36" fill="#9aaba4" font-size="9" text-anchor="middle" font-family="monospace">COM</text>' +
+    '<rect x="330" y="84" width="34" height="24" rx="5" fill="#33413c"/><text x="347" y="122" fill="#9aaba4" font-size="9" text-anchor="middle" font-family="monospace">USB</text>' +
+    '<rect x="398" y="46" width="58" height="16" rx="6" fill="#b0601f"/><rect x="398" y="46" width="16" height="16" rx="5" fill="#e9efe9"/>' +
+    '<path d="M420 54 H452" stroke="#e39a5c" stroke-width="2" stroke-dasharray="4 4"/>' +
+    '<circle cx="70" cy="114" r="3" fill="#ff6054"/><text x="80" y="117" fill="#9aaba4" font-size="9" font-family="monospace">PWR LED</text>' +
+    '</svg></div>' +
+    '<div class="caption" style="text-align:left">' + esc(CFG.strings.caption || "") + '</div></div>';
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device list");
+  const right = make("div", "stack");
+  const replay = make("button", "btn", esc(L.replay || "Replay"));
+  replay.type = "button";
+  replay.addEventListener("click", play);
+  right.appendChild(term.wrap);
+  right.appendChild(replay);
+  split.appendChild(left); split.appendChild(right);
+  sim.appendChild(split);
+  root.appendChild(sim);
+  const PORTS = [
+    ["/dev/cu.Bluetooth-Incoming-Port", "plain"], ["----------", "plain"], ["Hardware ID: n/a", "plain"], ["", "plain"],
+    ["/dev/cu.usbserial-A5069RR4", "info"], ["--------------------------", "plain"],
+    ["Hardware ID: USB VID:PID=0403:6001 SER=A5069RR4 LOCATION=2-1.4", "plain"],
+    ["Description: FT232R USB UART  <- your board (FTDI USB-to-serial chip)", "warn"]
+  ];
+  let timers = [];
+  function play() {
+    timers.forEach(clearTimeout); timers = []; term.clear();
+    PORTS.forEach(function (p, i) { timers.push(setTimeout(function () { term.line(p[0], p[1]); }, 220 * i)); });
+  }
+  play();
+}
+
+// ================================================================== WIDGET: hello
+function bootHello(root) {
+  const sim = make("div", "sim");
+  const split = make("div", "split");
+  const left = make("div", "stack");
+  const stage = make("div", "stage");
+  stage.innerHTML = '<div class="ledbox"><div class="rgb-led" id="rgb"></div><div class="caption">' + esc(CFG.strings.caption || "") + '</div></div>';
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor");
+  const right = make("div", "stack");
+  right.appendChild(term.wrap);
+  left.appendChild(stage);
+  split.appendChild(left); split.appendChild(right);
+  sim.appendChild(split);
+  root.appendChild(sim);
+  const led = $("#rgb", root);
+  const CARD = [
+    ["ESP-ROM:esp32s3-20210327", "plain"], ["", "plain"],
+    ["+---------------- ESP32 identity card ----------------+", "plain"],
+    ["| chip      ESP32-S3 rev 2, 2 cores @ 240 MHz", "plain"],
+    ["| flash     16 MB   (the N16 part: expect 16)", "plain"],
+    ["| psram     8 MB   (the R8 part: expect ~8)", "plain"],
+    ["| free heap 337 KB", "plain"], ["| mac       E43B9E858428", "plain"], ["| sdk       v5.5.5", "plain"],
+    ["+-----------------------------------------------------+", "plain"],
+    ["[I][main.cpp:60] setup(): RGB LED on GPIO 48. You should see a slow rainbow.", "info"]
+  ];
+  CARD.forEach(function (p, i) { setTimeout(function () { term.line(p[0], p[1]); }, 120 * i); });
+  let hue = 0, secs = 0, last = now();
+  function wheel(pos) {
+    pos = pos & 255;
+    if (pos < 85) return [255 - pos * 3, pos * 3, 0];
+    if (pos < 170) { pos -= 85; return [0, 255 - pos * 3, pos * 3]; }
+    pos -= 170; return [pos * 3, 0, 255 - pos * 3];
+  }
+  function frame(t) {
+    const dt = t - last; last = t;
+    hue = (hue + dt * (CFG.calm ? 0.004 : 0.05)) % 256;
+    const c = wheel(Math.floor(hue));
+    led.style.background = "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+    led.style.boxShadow = "0 0 0 8px #1c2733, 0 0 28px 6px rgba(" + c[0] + "," + c[1] + "," + c[2] + ",.55)";
+    if (dt > 0) {
+      secs += dt;
+      if (secs >= 5000) {
+        secs = 0;
+        term.line("[I][main.cpp:76] loop(): alive for " + Math.round((t / 1000)) + "s, hue=" + (Math.floor(hue) & 255), "info");
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: led
+function bootLed(root) {
+  const sim = make("div", "sim");
+  const stage = make("div", "stage");
+  const board = make("div", "mini-board");
+  board.innerHTML =
+    '<svg viewBox="0 0 520 170">' +
+    '<rect x="6" y="6" width="508" height="158" rx="10" fill="#161e1b" stroke="#2b3833"/>' +
+    '<line x1="20" y1="24" x2="500" y2="24" stroke="#ff6054" stroke-width="2" opacity=".5"/>' +
+    '<line x1="20" y1="148" x2="500" y2="148" stroke="#3f4a46" stroke-width="3" opacity=".9"/>' +
+    '<g fill="#33413c">' + Array.from({length: 24}, function(_, c) { return Array.from({length: 5}, function(_, r) { return '<circle cx="' + (30 + c * 20) + '" cy="' + (50 + r * 18) + '" r="2.2"/>'; }).join(""); }).join("") + '</g>' +
+    '<text x="22" y="164" fill="#788ca5" font-size="9" font-family="monospace">GND rail</text>' +
+    '<path d="M30 50 V20 H6" fill="none" stroke="#e39a5c" stroke-width="4" stroke-linecap="round"/>' +
+    '<text x="38" y="40" fill="#e39a5c" font-size="10" font-family="monospace">GPIO 4</text>' +
+    '<path d="M30 86 H150" stroke="#788ca5" stroke-width="2"/>' +
+    '<rect x="70" y="78" width="44" height="16" rx="6" fill="#3a2a1d" stroke="#e39a5c"/>' +
+    '<rect x="80" y="78" width="4" height="16" fill="#b3261e"/><rect x="88" y="78" width="4" height="16" fill="#b3261e"/><rect x="96" y="78" width="4" height="16" fill="#3f4a46"/><rect x="104" y="78" width="4" height="16" fill="#d4a24a"/>' +
+    '<text x="70" y="112" fill="#788ca5" font-size="9" font-family="monospace">220 Ω</text>' +
+    '<path d="M30 50 V86" stroke="#e39a5c" stroke-width="3"/>' +
+    '<path d="M150 86 V70 M190 86 V148" stroke="#788ca5" stroke-width="2"/>' +
+    '<circle id="glow" cx="170" cy="58" r="26" fill="#ff4d3a" opacity="0"/>' +
+    '<path id="body" d="M156 70 V52 a14 14 0 0 1 28 0 V70 Z" fill="#ff4d3a" opacity=".35" stroke="#ff4d3a" stroke-width="1.5"/>' +
+    '<path d="M150 86 V70 H158 M190 86 V70 H182" fill="none" stroke="#788ca5" stroke-width="2"/>' +
+    '<text x="200" y="62" fill="#788ca5" font-size="9" font-family="monospace">LED: long leg (+) left, short leg (−) to GND</text>' +
+    '<text id="duty" x="200" y="80" fill="#e6ecf5" font-size="11" font-family="monospace"></text>' +
+    '</svg>';
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor", { tall: true });
+  const quick = make("div", "row");
+  stage.appendChild(board);
+  stage.appendChild(term.wrap);
+  stage.appendChild(quick);
+  sim.appendChild(stage);
+  root.appendChild(sim);
+
+  const SOS = "101010001110111011100010101000000";
+  const state = { mode: "fade", level: 255, blinkMs: 500, since: now() };
+  function duty(elapsed) {
+    if (state.mode === "off") return 0;
+    if (state.mode === "on") return state.level;
+    if (state.mode === "blink") return Math.floor(elapsed / state.blinkMs) % 2 === 0 ? state.level : 0;
+    if (state.mode === "fade") {
+      const t = elapsed % 2000;
+      const x = Math.floor(t < 1000 ? (t * 255) / 1000 : ((2000 - t) * 255) / 1000);
+      return Math.floor((x * x) / 255);
+    }
+    return SOS[Math.floor(elapsed / 150) % SOS.length] === "1" ? state.level : 0;
+  }
+  function helpLines() {
+    return [["Commands: on | off | blink [ms] | fade | sos | level <0-255> | help", "plain"],
+            ["Now: mode=" + state.mode + " level=" + state.level + " blink=" + state.blinkMs + "ms", "plain"]];
+  }
+  function setMode(mode, extra) {
+    Object.assign(state, extra || {}, { mode: mode, since: now() });
+    term.line("[I][main.cpp:51] setMode(): mode -> " + mode, "info");
+  }
+  function run(raw) {
+    const line = raw.trim().toLowerCase();
+    if (!line) return;
+    term.you(raw.trim().toLowerCase());
+    const parts = line.split(" "); const cmd = parts[0]; const arg = parts.slice(1).join(" ");
+    if (["on", "off", "fade", "sos"].indexOf(cmd) >= 0) return setMode(cmd);
+    if (cmd === "blink") {
+      if (!arg) return setMode("blink");
+      const ms = parseInt(arg, 10);
+      if (!(ms >= 20 && ms <= 5000)) return term.line("[W][main.cpp:104] handleCommand(): blink speed must be 20-5000 ms, got '" + arg + "'", "warn");
+      return setMode("blink", { blinkMs: ms });
+    }
+    if (cmd === "level") {
+      const v = parseInt(arg, 10);
+      if (!arg || !(v >= 0 && v <= 255)) return term.line("[W][main.cpp:112] handleCommand(): level needs a number 0-255, got '" + arg + "'", "warn");
+      state.level = v; return term.line("[I][main.cpp:116] handleCommand(): level -> " + v, "info");
+    }
+    if (cmd === "help" || cmd === "?") return helpLines().forEach(function (l) { term.line(l[0], l[1]); });
+    term.line("[W][main.cpp:121] handleCommand(): unknown command '" + cmd + "' (type help)", "warn");
+  }
+  term.onCommand(run);
+  ["fade", "blink 200", "sos", "level 30", "on", "off", "help"].forEach(function (c) {
+    const b = make("button", "btn", esc(c)); b.type = "button"; b.addEventListener("click", function () { run(c); }); quick.appendChild(b);
+  });
+  term.line("[I][main.cpp:146] setup(): LED on GPIO 4 ready.", "info");
+  term.line("[I][main.cpp:51] setMode(): mode -> fade", "info");
+  helpLines().forEach(function (l) { term.line(l[0], l[1]); });
+  const body = $("#body", root), glow = $("#glow", root), dutyText = $("#duty", root);
+  function frame(t) {
+    const d = duty(t - state.since);
+    const k = d / 255;
+    body.setAttribute("opacity", (0.25 + 0.75 * k).toFixed(3));
+    glow.setAttribute("opacity", (0.45 * k).toFixed(3));
+    dutyText.textContent = (L.duty || "duty {{duty}} / 255").replace("{{duty}}", d);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: display
+function bootDisplay(root) {
+  const sim = make("div", "sim");
+  const stage = make("div", "stage");
+  const scr = make("div", "screen");
+  const canvas = makeCanvas(320, 170);
+  scr.appendChild(canvas);
+  const cap = make("div", "caption");
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor");
+  const row = make("div", "row");
+  const replay = make("button", "btn", esc(L.replay || "Replay")); replay.type = "button";
+  row.appendChild(replay);
+  stage.appendChild(scr); stage.appendChild(cap); stage.appendChild(term.wrap); stage.appendChild(row);
+  sim.appendChild(stage); root.appendChild(sim);
+  const g = ctx2d(canvas);
+  const COLOUR_MS = 2500;
+  let t0 = now(), scope = false, fps = 0, lastLog = 0, lastT = now();
+  const CAP_CHECK = CFG.strings.captions && CFG.strings.captions.check || "Step 1: colour check (2.5 s). Left to right must read red, green, blue.";
+  const CAP_SCOPE = CFG.strings.captions && CFG.strings.captions.scope || "Step 2: the bench scope. Your real screen runs it at 22 fps.";
+  function start() {
+    t0 = now(); scope = false; fps = 0; lastLog = 0; lastT = now();
+    term.clear();
+    term.line("[I][main.cpp:116] setup(): Display ready: 320x170 over SPI at 40 MHz", "info");
+    term.line("[I][main.cpp:76] colourCheck(): Colour check on screen. Left->right should read red, green, blue.", "info");
+    cap.textContent = CAP_CHECK;
+  }
+  replay.addEventListener("click", start);
+  function drawCheck() {
+    const cols = ["#ff0000", "#00ff00", "#0000ff"];
+    for (let i = 0; i < 3; i++) { g.fillStyle = cols[i]; g.fillRect(i * 107, 0, 107, 170); }
+    T(g, 160, 92, "R  G  B", "#ffffff", "bold 18px ui-monospace, monospace", "center");
+  }
+  function drawScope(t, elapsed, dt) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    g.strokeStyle = SC.grid; g.lineWidth = 1;
+    for (let x = 0; x <= 320; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 170); g.stroke(); }
+    for (let y = 0; y <= 170; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(320, y); g.stroke(); }
+    T(g, 10, 18, "BENCH SCOPE", SC.ink, "bold 11px ui-monospace, monospace");
+    T(g, 310, 18, fps.toFixed(1) + " fps", SC.amber, "11px ui-monospace, monospace", "right");
+    g.strokeStyle = SC.trace; g.lineWidth = 2; g.beginPath();
+    for (let x = 0; x <= 320; x += 2) {
+      const y = 100 + Math.sin(x / 22 + t * 3) * 30 + Math.sin(x / 9 - t * 1.7) * 8;
+      if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+    T(g, 10, 160, "uptime " + (elapsed / 1000).toFixed(1) + " s", SC.muted, "10px ui-monospace, monospace");
+    T(g, 310, 160, "sine 3.2 kHz", SC.muted, "10px ui-monospace, monospace", "right");
+  }
+  function frame(t) {
+    const dt = (t - lastT) / 1000; lastT = t;
+    if (dt > 0) fps = fps * 0.9 + Math.min(60, 1 / dt) * 0.1;
+    const elapsed = t - t0;
+    if (elapsed < COLOUR_MS) { drawCheck(); }
+    else {
+      if (!scope) {
+        scope = true;
+        term.line("[I][main.cpp:127] setup(): Frame buffer: 106 KB, PSRAM free: 8085 KB", "info");
+        cap.textContent = CAP_SCOPE;
+      }
+      drawScope(CFG.calm ? 1.2 : elapsed / 1000, elapsed, dt);
+      if (t - lastLog > 5000) { lastLog = t; term.line("[I][main.cpp:156] loop(): " + (21.6 + Math.random() * 0.8).toFixed(1) + " fps", "info"); }
+    }
+    requestAnimationFrame(frame);
+  }
+  start(); requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: showcase
+function bootShowcase(root) {
+  const sim = make("div", "sim");
+  const stage = make("div", "stage");
+  const scr = make("div", "screen");
+  const canvas = makeCanvas(320, 170);
+  scr.appendChild(canvas);
+  const row = make("div", "row");
+  const mode = CFG.mode === "button" ? "button" : "boot";
+  const boot = make("button", "boot", mode === "boot" ? "BOOT" : "PUSH");
+  boot.type = "button";
+  const pills = make("div", "row");
+  const names = CFG.strings.scenes || ["Torus", "Plasma", "Fireworks", "Dashboard"];
+  const autoFlag = make("span", "flag");
+  row.appendChild(boot);
+  names.forEach(function (n, i) {
+    const b = make("button", "btn", (i + 1) + " " + esc(n));
+    b.type = "button";
+    b.addEventListener("click", function () { show(i, "scene " + (i + 1)); });
+    pills.appendChild(b);
+  });
+  row.appendChild(pills); row.appendChild(autoFlag);
+  const cap = make("div", "caption");
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor");
+  stage.appendChild(scr); stage.appendChild(row); stage.appendChild(cap); stage.appendChild(term.wrap);
+  sim.appendChild(stage); root.appendChild(sim);
+  const g = ctx2d(canvas);
+  const st = { scene: 0, sceneStart: now(), auto: !CFG.calm };
+  let downAt = 0, clickTimer = null, clicks = 0;
+  const SCENE_KEYS = ["torus", "plasma", "fireworks", "dashboard"];
+  function sceneName(i) { return names[i] || ""; }
+  function updatePills() { $$("button", pills).forEach(function (b, i) { b.classList.toggle("on", i === st.scene); }); autoFlag.textContent = st.auto ? (L.autoOn || "auto on") : (L.autoOff || "auto off"); }
+  function show(i, via) {
+    st.scene = ((i % 4) + 4) % 4; st.sceneStart = now();
+    if (via) { term.you(via); term.line("[I][main.cpp] showScene(): scene " + (st.scene + 1) + ": " + SCENE_KEYS[st.scene], "info"); }
+    updatePills();
+  }
+  function setAuto(on) { st.auto = on; term.line("[I][main.cpp] setAuto(): auto-cycle " + (on ? "on" : "off"), "info"); updatePills(); }
+  term.line("[I][main.cpp] setup(): showcase ready: 4 scenes, " + mode + " button", "info");
+  term.line("[I][main.cpp] showScene(): scene 1: torus", "info");
+  show(0);
+  function pressStart() { downAt = now(); boot.classList.add("down"); }
+  function pressEnd() {
+    boot.classList.remove("down");
+    if (!downAt) return;
+    const held = now() - downAt; downAt = 0;
+    if (held > 600) return setAuto(!st.auto);
+    if (mode === "boot") return show(st.scene + 1);
+    if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; return show(st.scene - 1, "double-click"); }
+    clickTimer = setTimeout(function () { clickTimer = null; show(st.scene + 1); }, 260);
+  }
+  boot.addEventListener("pointerdown", pressStart);
+  boot.addEventListener("pointerup", pressEnd);
+  boot.addEventListener("pointercancel", function () { downAt = 0; boot.classList.remove("down"); });
+  boot.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(st.scene + 1); } });
+
+  function drawTorus(t) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 18, "TORUS · 3D", SC.ink, "bold 11px ui-monospace, monospace");
+    T(g, 310, 18, "t = " + t.toFixed(1) + "s", SC.muted, "10px ui-monospace, monospace", "right");
+    const R = 58, r = 24, cx = 160, cy = 92;
+    const pts = [];
+    for (let i = 0; i < 24; i++) {
+      for (let j = 0; j < 10; j++) {
+        const u = i / 24 * Math.PI * 2, v = j / 10 * Math.PI * 2 + t * 0.6;
+        const x = (R + r * Math.cos(v)) * Math.cos(u + t * 0.5);
+        const y = (R + r * Math.cos(v)) * Math.sin(u + t * 0.5);
+        const z = r * Math.sin(v);
+        const a = t * 0.8, X = x * Math.cos(a) - z * Math.sin(a), Z = x * Math.sin(a) + z * Math.cos(a);
+        const p = 190 / (190 + Z + 40);
+        pts.push({ x: cx + X * p * 1.15, y: cy + y * p * 1.15, z: Z, c: i % 2 ? SC.trace : SC.amber });
+      }
+    }
+    pts.sort(function (a, b) { return b.z - a.z; });
+    pts.forEach(function (p) { g.fillStyle = p.c; g.globalAlpha = clamp(0.9 - (p.z + 40) / 160, 0.15, 1); g.beginPath(); g.arc(p.x, p.y, 2.1, 0, 7); g.fill(); });
+    g.globalAlpha = 1;
+  }
+  function drawPlasma(t) {
+    const W = 64, H = 34, off = document.createElement("canvas"); off.width = W; off.height = H;
+    const og = off.getContext("2d"); const img = og.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = Math.sin(x / 6 + t) + Math.sin(y / 5 + t * 1.3) + Math.sin((x + y) / 8 + t * 0.7) + Math.sin(Math.sqrt(x * x + y * y) / 5 - t * 1.1);
+      const k = (v + 4) / 8;
+      const i = (y * W + x) * 4;
+      img.data[i] = 40 + 200 * Math.abs(Math.sin(k * Math.PI));
+      img.data[i + 1] = 30 + 180 * Math.abs(Math.sin(k * Math.PI + 2.1));
+      img.data[i + 2] = 60 + 190 * Math.abs(Math.sin(k * Math.PI + 4.2));
+      img.data[i + 3] = 255;
+    }
+    og.putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = false; g.drawImage(off, 0, 0, 320, 170); g.imageSmoothingEnabled = true;
+    T(g, 10, 18, "PLASMA", "#fff", "bold 11px ui-monospace, monospace");
+  }
+  const parts = [];
+  function drawFireworks(t, dt, since) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 18, "FIREWORKS", SC.ink, "bold 11px ui-monospace, monospace");
+    if (parts.length === 0 || Math.random() < 0.04) {
+      const cx = rnd(50, 270), cy = rnd(35, 100), hue = rnd(0, 360);
+      for (let i = 0; i < 42; i++) { const a = rnd(0, 6.283), sp = rnd(15, 70); parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.7, 1.6), age: 0, hue: hue + rnd(-25, 25) }); }
+    }
+    const d = Math.min(dt || 0.016, 0.05);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.age += d; if (p.age > p.life) { parts.splice(i, 1); continue; }
+      p.x += p.vx * d; p.y += p.vy * d; p.vy += 38 * d; p.vx *= 0.985; p.vy *= 0.985;
+      g.globalAlpha = 1 - p.age / p.life; g.fillStyle = "hsl(" + p.hue + " 90% 65%)";
+      g.beginPath(); g.arc(p.x, p.y, 1.9, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  function drawDashboard(t, since) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 20, "LIVE DASHBOARD", SC.ink, "bold 11px ui-monospace, monospace");
+    T(g, 310, 20, "ESP32-S3", SC.amber, "bold 11px ui-monospace, monospace", "right");
+    const rows = [["fps", (21 + Math.sin(t * 2) * 1.2).toFixed(1)], ["heap", (337 - (t * 0.7 % 20)).toFixed(0) + " KB"], ["temp", (41 + Math.sin(t) * 2).toFixed(1) + " °C"], ["up", (since / 1000).toFixed(1) + " s"]];
+    rows.forEach(function (r, i) {
+      const y = 40 + i * 28;
+      T(g, 12, y + 12, r[0], SC.muted, "10px ui-monospace, monospace");
+      T(g, 60, y + 12, r[1], SC.ink, "bold 12px ui-monospace, monospace");
+      g.fillStyle = SC.dim; g.fillRect(130, y + 3, 178, 9);
+      g.fillStyle = [SC.trace, SC.amber, SC.coral, SC.violet][i]; g.fillRect(130, y + 3, 178 * clamp(0.35 + Math.abs(Math.sin(t * 0.9 + i * 1.3)) * 0.65, 0, 1), 9);
+    });
+  }
+  let lastT = now();
+  function frame(t) {
+    const dt = (t - lastT) / 1000; lastT = t;
+    if (st.auto && t - st.sceneStart > 6000) show(st.scene + 1);
+    const since = t - st.sceneStart;
+    const tt = CFG.calm ? 1.2 : since / 1000;
+    if (st.scene === 0) drawTorus(tt);
+    else if (st.scene === 1) drawPlasma(tt);
+    else if (st.scene === 2) drawFireworks(tt, dt, since);
+    else drawDashboard(tt, since);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: wifi (W1)
+function bootWifi(root) {
+  const sim = make("div", "sim");
+  const sf = screenFrame();
+  const row = make("div", "row");
+  const boot = make("button", "boot", "BUTTON"); boot.type = "button";
+  const views = make("div", "row");
+  const joinBtn = make("button", "btn", esc(CFG.strings.join || "join 1")); joinBtn.type = "button";
+  const autoFlag = make("span", "flag");
+  const VIEWS = ["networks", "channels", "radar", "status"];
+  const NAMES = CFG.strings.views || VIEWS;
+  const viewBtns = [];
+  NAMES.forEach(function (n, i) {
+    const b = make("button", "btn", (i + 1) + " " + esc(n)); b.type = "button";
+    b.addEventListener("click", function () { setView(i, "view " + (i + 1)); });
+    viewBtns.push(b); views.appendChild(b);
+  });
+  row.appendChild(boot); row.appendChild(views); row.appendChild(joinBtn); row.appendChild(autoFlag);
+  const cap = make("div", "caption");
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor", { tall: true });
+  sf.stage.appendChild(row); sf.stage.appendChild(cap); sf.stage.appendChild(term.wrap);
+  sim.appendChild(sf.stage); root.appendChild(sim);
+  const g = ctx2d(sf.canvas);
+  const NETS = [
+    { ssid: "example-home", rssi: -42, ch: 6, auth: "WPA2" }, { ssid: "example-home-guest", rssi: -45, ch: 6, auth: "WPA2" },
+    { ssid: "neighbour-a", rssi: -63, ch: 1, auth: "WPA2/WPA3" }, { ssid: "neighbour-b", rssi: -68, ch: 11, auth: "WPA2" },
+    { ssid: "printer-direct", rssi: -71, ch: 6, auth: "WPA2" }, { ssid: "", rssi: -77, ch: 11, auth: "WPA2" },
+    { ssid: "cafe-free", rssi: -83, ch: 1, auth: "open" }, { ssid: "neighbour-c", rssi: -86, ch: 3, auth: "WPA3" },
+    { ssid: "tv-setup", rssi: -89, ch: 13, auth: "WPA2" }
+  ];
+  const st = { view: 0, scanning: true, scanStart: now(), nets: [], scans: 0, auto: !CFG.calm, link: "none", linkAt: 0, finishedAt: 0, lastSample: 0, hist: [] };
+  function setView(v, via) {
+    st.view = ((v % 4) + 4) % 4;
+    viewBtns.forEach(function (b, i) { b.classList.toggle("on", i === st.view); });
+    if (via) { term.you(via); term.line("[I][main.cpp:73] setView(): view " + (st.view + 1) + ": " + VIEWS[st.view], "info"); }
+  }
+  function setAuto(on) { st.auto = on; term.line("[I][main.cpp:79] setAuto(): auto-scan " + (on ? "on" : "off"), "info"); autoFlag.textContent = on ? (L.autoOn || "auto-scan on") : (L.autoOff || "auto-scan off"); }
+  function finishScan(t) {
+    st.scanning = false; st.scans++; st.finishedAt = t;
+    st.nets = NETS.map(function (n) { return { ssid: n.ssid, rssi: n.rssi + Math.round(rnd(-3, 3)), ch: n.ch, auth: n.auth }; }).sort(function (a, b) { return b.rssi - a.rssi; });
+    const ms = Math.round(rnd(2100, 2800));
+    term.line("[I][main.cpp:166] loop(): scan " + st.scans + " done: " + st.nets.length + " networks in " + ms + " ms", "info");
+    term.line(" #   dBm  ch  security    ssid", "plain");
+    st.nets.forEach(function (n, i) { term.line(String(i + 1).padStart(2) + "  " + String(n.rssi).padStart(4) + "  " + String(n.ch).padStart(2) + "  " + n.auth.padEnd(10) + "  " + (n.ssid || "(hidden)"), "plain"); });
+  }
+  function scanNow(why, t) { if (st.scanning) return; st.scanning = true; st.scanStart = t; term.line("[I][main.cpp:68] scanNow(): scan started (" + why + ")", "info"); }
+  function joinFirst(t) {
+    const first = st.nets[0];
+    if (!first) return term.line("[W][main.cpp:93] startJoin(): join needs a number from the last scan table", "warn");
+    term.you("join 1");
+    term.line("Password for '" + first.ssid + "' (the monitor shows what you type; it is stored on the chip only):", "plain");
+    term.line("••••••••••••", "you");
+    term.line("[I][connection.h:57] save(): Saved '" + first.ssid + "' (password: 12 characters, not shown)", "info");
+    term.line("[I][connection.h:83] connect(): Joining '" + first.ssid + "'...", "info");
+    st.link = "joining"; st.linkAt = t; setView(3);
+  }
+  joinBtn.addEventListener("click", function () { joinFirst(now()); });
+  term.onCommand(function (raw) {
+    const s = raw.trim().toLowerCase();
+    term.you(raw);
+    if (s === "join 1" || s === "join") return joinFirst(now());
+    if (s === "scan") return scanNow("serial", now());
+    if (s === "auto on") return setAuto(true);
+    if (s === "auto off") return setAuto(false);
+    term.line("[W][main.cpp] unknown command '" + s + "' (try: join 1, scan, auto on|off)", "warn");
+  });
+  let downAt = 0, clickTimer = null;
+  boot.addEventListener("pointerdown", function () { downAt = now(); });
+  boot.addEventListener("pointerup", function () {
+    const held = now() - downAt; downAt = 0;
+    if (held > 600) return setAuto(!st.auto);
+    if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; return scanNow("button", now()); }
+    clickTimer = setTimeout(function () { clickTimer = null; setView(st.view + 1, "button"); }, 240);
+  });
+  // boot
+  term.line("[I][connection.h:44] begin(): No saved network. Type 'join <number>' after a scan.", "info");
+  term.line("[I][main.cpp:196] setup(): Wi-Fi lab W1: station mode, MAC 28:84:85:9E:3B:E4. Radio: 2.4 GHz only.", "info");
+  term.line("[I][main.cpp:68] scanNow(): scan started (start-up)", "info");
+  setView(0); setAuto(!CFG.calm); autoFlag.textContent = st.auto ? (L.autoOn || "auto-scan on") : (L.autoOff || "auto-scan off");
+  cap.textContent = CFG.strings.caption || "Example networks and addresses, not yours. Click = next view, double-click = scan now, hold 0.6 s = auto-scan.";
+  function frame(t) {
+    if (st.link === "joining" && t - st.linkAt > 2500) {
+      st.link = "up"; st.linkAt = t; const n = st.nets[0] || NETS[0];
+      term.line("[I][connection.h:98] loop(): Connected to '" + n.ssid + "': IP 192.168.1.42 (example), channel " + n.ch + ", " + n.rssi + " dBm", "info");
+      term.line("[I][connection.h:101] loop(): Reachable as bench.local (try: ping bench.local)", "info");
+    }
+    if (st.link === "up" && t - st.lastSample > 1000) { st.lastSample = t; st.hist.push((st.nets[0] ? st.nets[0].rssi : -60) + Math.round(Math.sin(t / 3000) * 3 + rnd(-1, 1))); if (st.hist.length > 60) st.hist.shift(); }
+    if (st.scanning && t - st.scanStart >= 2400) finishScan(t);
+    if (st.auto && st.link !== "joining" && !st.scanning && t - st.finishedAt >= 10000) scanNow("auto", t);
+    draw(t);
+    requestAnimationFrame(frame);
+  }
+  function draw(t) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 19, "WIFI LAB", SC.ink, "bold 11px ui-monospace, monospace");
+    T(g, 70, 19, VIEWS[st.view], SC.muted, "10px ui-monospace, monospace");
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(276 + i * 10, 16, 3, 0, 7); g.fillStyle = i === st.view ? SC.ink : SC.dim; g.fill(); }
+    g.fillStyle = SC.dim; g.fillRect(0, 28, 320, 1);
+    if (st.view === 0) {
+      if (st.scanning) { T(g, 160, 96, "scanning…", SC.amber, "bold 13px ui-monospace, monospace", "center"); T(g, 160, 116, "listening on channels 1-13", SC.muted, "10px ui-monospace, monospace", "center"); }
+      else {
+        T(g, 10, 44, "#   dBm  ch  ssid", SC.muted, "9.5px ui-monospace, monospace");
+        st.nets.slice(0, 9).forEach(function (n, i) {
+          const y = 58 + i * 12;
+          T(g, 10, y, String(i + 1).padStart(2), i === 0 ? SC.trace : SC.muted, "10px ui-monospace, monospace");
+          T(g, 32, y, String(n.rssi), i === 0 ? SC.trace : SC.ink, "10px ui-monospace, monospace");
+          T(g, 62, y, String(n.ch), SC.muted, "10px ui-monospace, monospace");
+          T(g, 84, y, (n.ssid || "(hidden)").slice(0, 24), SC.ink, "10px ui-monospace, monospace");
+          const bars = n.rssi >= -55 ? 4 : n.rssi >= -67 ? 3 : n.rssi >= -78 ? 2 : 1;
+          for (let b = 0; b < 4; b++) { g.fillStyle = b < bars ? (bars >= 3 ? SC.trace : SC.amber) : SC.dim; g.fillRect(300 + b * 4, y - 3 - b * 2, 2.5, 3 + b * 2); }
+        });
+      }
+    } else if (st.view === 1) {
+      T(g, 10, 44, "2.4 GHz channels (1-13)", SC.muted, "10px ui-monospace, monospace");
+      for (let c = 1; c <= 13; c++) {
+        const x = 12 + (c - 1) * 23; const cnt = st.nets.filter(function (n) { return n.ch === c; }).length;
+        const h = cnt * 26;
+        g.fillStyle = (c === 1 || c === 6 || c === 11) ? SC.trace : SC.amber;
+        g.globalAlpha = cnt ? 0.9 : 0.15; g.fillRect(x, 148 - h, 15, h || 2); g.globalAlpha = 1;
+        T(g, x + 7, 160, String(c), (c === 1 || c === 6 || c === 11) ? SC.trace : SC.muted, "9px ui-monospace, monospace", "center");
+      }
+    } else if (st.view === 2) {
+      const cx = 160, cy = 95;
+      g.strokeStyle = SC.grid;
+      for (let r = 18; r <= 70; r += 17) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
+      const a = CFG.calm ? 0.8 : (t / 1000) % 6.283;
+      g.strokeStyle = SC.trace; g.globalAlpha = 0.55; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 70, cy + Math.sin(a) * 70); g.stroke(); g.globalAlpha = 1;
+      st.nets.forEach(function (n, i) {
+        const ang = (i * 137.5 % 360) * Math.PI / 180; const rr = clamp((n.rssi + 100) / 65, 0.15, 1) * 66;
+        g.beginPath(); g.arc(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, 3, 0, 7); g.fillStyle = i === 0 ? SC.trace : SC.amber; g.fill();
+      });
+      T(g, 10, 160, "radar · strongest at the centre", SC.muted, "9.5px ui-monospace, monospace");
+    } else {
+      T(g, 12, 48, "link", SC.muted, "10px ui-monospace, monospace"); T(g, 70, 48, st.link === "up" ? "UP" : st.link === "joining" ? "joining…" : "down", st.link === "up" ? SC.trace : st.link === "joining" ? SC.amber : SC.coral, "bold 13px ui-monospace, monospace");
+      if (st.link === "up") {
+        const n = st.nets[0] || NETS[0];
+        T(g, 12, 70, "ssid", SC.muted, "10px ui-monospace, monospace"); T(g, 70, 70, n.ssid, SC.ink, "11px ui-monospace, monospace");
+        T(g, 12, 88, "ip", SC.muted, "10px ui-monospace, monospace"); T(g, 70, 88, "192.168.1.42", SC.ink, "11px ui-monospace, monospace");
+        T(g, 12, 106, "rssi", SC.muted, "10px ui-monospace, monospace"); T(g, 70, 106, n.rssi + " dBm", SC.ink, "11px ui-monospace, monospace");
+        g.strokeStyle = SC.trace; g.lineWidth = 1.5; g.beginPath();
+        st.hist.forEach(function (v, i) { const x = 12 + i * 4.8, y = 152 - (v + 80) * 1.2; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }); g.stroke();
+      } else {
+        T(g, 12, 80, st.link === "joining" ? "joining the strongest network…" : "No saved network. Type 'join <number>' after a scan.", SC.muted, "10.5px ui-monospace, monospace");
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: phone (W2)
+function bootPhone(root) {
+  const sim = make("div", "sim");
+  const split = make("div", "split");
+  const phone = make("div", "phone");
+  phone.innerHTML = '<div class="bar">bench.local</div>' +
+    '<label>Message</label><input type="text" id="msg" maxlength="96" value="Hello from my phone">' +
+    '<button class="pbtn" id="send">Show on screen</button>' +
+    '<label>View</label><div class="views" id="views"></div>' +
+    '<label>Brightness</label><input type="range" id="bright" min="20" max="255" value="255">' +
+    '<label>LED colour</label><input type="color" id="color" value="#00a078" style="width:100%;height:30px;padding:0;border:1px solid #c9d2ce;border-radius:7px;background:#fff">';
+  const right = make("div", "stack");
+  const scr = make("div", "screen"); const canvas = makeCanvas(320, 170); scr.appendChild(canvas);
+  const cap = make("div", "caption"); cap.textContent = CFG.strings.caption || "";
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor", { tall: true });
+  right.appendChild(scr); right.appendChild(cap); right.appendChild(term.wrap);
+  split.appendChild(phone); split.appendChild(right);
+  sim.appendChild(split); root.appendChild(sim);
+  const g = ctx2d(canvas);
+  const VIEWS = ["networks", "channels", "radar", "status", "message"];
+  const NAMES = CFG.strings.views || VIEWS;
+  const st = { view: 4, message: "", backlight: 255, led: "#00a078", auto: true };
+  const viewsEl = $("#views", phone);
+  VIEWS.forEach(function (v, i) {
+    const b = make("button", "", esc(NAMES[i] || v)); b.type = "button";
+    b.addEventListener("click", function () { st.view = i; updateViews(); term.you('PUT /api/view {"view":"' + v + '"}'); term.line("[I][main.cpp:198] setView(): view " + (i + 1) + ": " + v, "info"); });
+    viewsEl.appendChild(b);
+  });
+  function updateViews() { $$("button", viewsEl).forEach(function (b, i) { b.setAttribute("aria-pressed", i === st.view ? "true" : "false"); }); }
+  updateViews();
+  $("#send", phone).addEventListener("click", function () {
+    const text = $("#msg", phone).value.slice(0, 96);
+    st.message = text; st.view = 4; updateViews();
+    term.you('PUT /api/message {"text":"' + text + '"}');
+    term.line("[I][main.cpp:226] applyCommand(): message from the web (" + text.length + " characters)", "info");
+  });
+  $("#bright", phone).addEventListener("change", function (e) { st.backlight = Number(e.target.value); term.you('PUT /api/settings {"backlight":' + st.backlight + '}'); term.line("[I][main.cpp:221] applyCommand(): backlight " + st.backlight, "info"); });
+  $("#color", phone).addEventListener("input", function (e) { st.led = e.target.value; });
+  $("#color", phone).addEventListener("change", function (e) { term.you("PUT /api/led " + e.target.value); term.line("[I][main.cpp:214] applyCommand(): LED colour " + e.target.value, "info"); });
+  term.line("[I][web_api.h:134] begin(): Web server on port 80: phone page at /, API at /api, live updates at /ws", "info");
+  term.line("[I][connection.h:101] loop(): Reachable as bench.local (try: ping bench.local, or open http://bench.local)", "info");
+  function draw(t) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 19, "BENCH", SC.ink, "bold 11px ui-monospace, monospace");
+    T(g, 56, 19, VIEWS[st.view], SC.muted, "10px ui-monospace, monospace");
+    for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(266 + i * 10, 16, 3, 0, 7); g.fillStyle = i === st.view ? SC.ink : SC.dim; g.fill(); }
+    g.beginPath(); g.arc(312, 16, 4, 0, 7); g.fillStyle = st.led; g.fill();
+    g.fillStyle = SC.dim; g.fillRect(0, 28, 320, 1);
+    const dim = st.backlight / 255;
+    if (st.view === 4) {
+      T(g, 160, 82, st.message || "(no message yet)", "#fff", "bold 15px ui-monospace, monospace", "center");
+      T(g, 160, 110, "— sent from the phone page —", SC.muted, "10px ui-monospace, monospace", "center");
+    } else if (st.view === 3) {
+      T(g, 12, 50, "Wi-Fi: bench.local", SC.trace, "11px ui-monospace, monospace");
+      T(g, 12, 70, "IP 192.168.1.42 · channel 6", SC.ink, "11px ui-monospace, monospace");
+      T(g, 12, 90, "clients: phone (this page)", SC.ink, "11px ui-monospace, monospace");
+      T(g, 12, 110, "ws: live updates on", SC.muted, "10px ui-monospace, monospace");
+    } else {
+      const cols = st.view === 0 ? ["example-home", "neighbour-a", "printer-direct", "cafe-free"] : st.view === 1 ? ["ch 1", "ch 6", "ch 11", "ch 13"] : ["radar sweep", "9 devices", "strongest -42 dBm", "sweep 2.4 s"];
+      cols.forEach(function (c, i) { const y = 50 + i * 20; g.fillStyle = i === 0 ? SC.trace : SC.ink; g.fillRect(12, y - 9, 296 * clamp(dim * (0.35 + (4 - i) * 0.15), 0.1, 1), 10); T(g, 18, y, c, SC.paper, "bold 10px ui-monospace, monospace"); });
+    }
+    if (st.view === 2) {
+      const a = CFG.calm ? 0.8 : t / 1000;
+      g.strokeStyle = SC.trace; g.beginPath(); g.moveTo(160, 100); g.lineTo(160 + Math.cos(a) * 55, 100 + Math.sin(a) * 55); g.stroke();
+    }
+    g.fillStyle = "rgba(0,0,0," + (1 - dim).toFixed(2) + ")"; g.fillRect(0, 0, 320, 170);
+  }
+  function frame(t) { draw(t); requestAnimationFrame(frame); }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: weather (W3)
+function bootWeather(root) {
+  const sim = make("div", "sim");
+  const sf = screenFrame();
+  const row = make("div", "row");
+  const boot = make("button", "boot", "BUTTON"); boot.type = "button";
+  const views = make("div", "row");
+  const umbrella = make("button", "btn", esc(L.askUmbrella || "ask: umbrella?")); umbrella.type = "button";
+  const VIEWS = ["now", "forecast", "week", "oracle"];
+  const NAMES = CFG.strings.views || ["now", "forecast", "week", "oracle"];
+  const viewBtns = [];
+  NAMES.forEach(function (n, i) { const b = make("button", "btn", (i + 1) + " " + esc(n)); b.type = "button"; b.addEventListener("click", function () { setView(i, "view " + (i + 1)); }); viewBtns.push(b); views.appendChild(b); });
+  row.appendChild(boot); row.appendChild(views); row.appendChild(umbrella);
+  const cap = make("div", "caption"); cap.textContent = CFG.strings.caption || "";
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor", { tall: true });
+  sf.stage.appendChild(row); sf.stage.appendChild(cap); sf.stage.appendChild(term.wrap);
+  sim.appendChild(sf.stage); root.appendChild(sim);
+  const g = ctx2d(sf.canvas);
+  const WX = { place: "Hamburg, Germany", temp: 11, feels: 8, wind: 19, hum: 84, desc: "light rain",
+    hours: [11, 11, 10, 10, 9, 9, 9, 8, 8, 9, 10, 12, 13, 14, 14, 14, 13, 12, 12, 11, 11, 10, 10, 10],
+    rain: [70, 65, 55, 40, 30, 20, 10, 10, 5, 5, 10, 20, 35, 50, 60, 45, 30, 20, 10, 10, 5, 5, 10, 15],
+    days: [["Today", 8, 14, "rain"], ["Mon", 7, 12, "rain"], ["Tue", 6, 13, "clouds"], ["Wed", 9, 16, "sun"], ["Thu", 10, 17, "sun"], ["Fri", 8, 13, "clouds"], ["Sat", 5, 11, "rain"]] };
+  const ANSWERS = [
+    { title: "Drizzle hum", color: "#5fa8ff", scene: "rain", lines: ["Rain taps the window", "the chip hums at forty-two", "solder waits for sun"], q: "" },
+    { title: "Bring it", color: "#ffb03c", scene: "rain", lines: ["Yes: 70% rain now,", "drier after 18:00.", "Umbrella, or wait", "and bike home late."], q: "should I take an umbrella?" }
+  ];
+  const st = { view: 0, answer: null, answerAt: 0, asking: 0, footer: "weather 412 ms 1.7 KB" };
+  function setView(v, via) {
+    st.view = ((v % 4) + 4) % 4; viewBtns.forEach(function (b, i) { b.classList.toggle("on", i === st.view); });
+    if (via) { term.you(via); term.line("[I][main.cpp:95] setView(): view " + (st.view + 1) + ": " + VIEWS[st.view], "info"); }
+  }
+  function ask(i, via) {
+    if (st.asking) return;
+    const a = ANSWERS[i];
+    if (via) term.you(via);
+    setView(3);
+    st.asking = now();
+    term.line("[I][main.cpp:140] askOracle(): asking oracle" + (a.q ? ": " + a.q : " for a haiku"), "info");
+    setTimeout(function () { st.answer = i; st.answerAt = now(); st.asking = 0; term.line("[I][oracle] answer: \"" + a.title + "\"", "info"); }, CFG.calm ? 80 : 2400);
+  }
+  function refresh() { st.footer = "weather " + Math.round(rnd(350, 520)) + " ms " + (1.4 + Math.random() * 0.6).toFixed(1) + " KB"; term.line("[I][worker.h:96] perform(): weather: HTTP 200 in " + st.footer.replace("weather ", ""), "info"); }
+  umbrella.addEventListener("click", function () { ask(1, "ask should I take an umbrella?"); });
+  let downAt = 0, clickTimer = null;
+  boot.addEventListener("pointerdown", function () { downAt = now(); });
+  boot.addEventListener("pointerup", function () {
+    const held = now() - downAt; downAt = 0;
+    if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; if (st.view === 3) return ask(0, "button: haiku"); return refresh(); }
+    clickTimer = setTimeout(function () { clickTimer = null; setView(st.view + 1, "button"); }, 280);
+  });
+  term.line("[I][main.cpp:330] setup(): wifi-lab-w3: city Hamburg, Germany, AI gateway set, model oracle", "info");
+  term.line("[I][worker.h:96] perform(): weather: HTTP 200 in 412 ms, 1701 bytes", "info");
+  setView(0); setView(0, "");
+  function sky(x, y, kind, s) {
+    g.fillStyle = kind === "sun" ? SC.amber : kind === "rain" ? SC.blue : SC.muted;
+    g.beginPath(); g.arc(x, y, s * 0.42, 0, 7); g.fill();
+    if (kind === "rain") { g.strokeStyle = SC.blue; g.lineWidth = 1; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(x + i * s * 0.3, y + s * 0.45); g.lineTo(x + i * s * 0.3 - 2, y + s * 0.8); g.stroke(); } }
+  }
+  function draw(t) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 19, "WEATHER", SC.ink, "bold 11px ui-monospace, monospace");
+    T(g, 68, 19, VIEWS[st.view], SC.muted, "10px ui-monospace, monospace");
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(276 + i * 10, 16, 3, 0, 7); g.fillStyle = i === st.view ? SC.ink : SC.dim; g.fill(); }
+    g.fillStyle = SC.dim; g.fillRect(0, 28, 320, 1);
+    if (st.view === 0) {
+      sky(54, 74, "rain", 44);
+      T(g, 104, 70, WX.temp + "°C", "#fff", "bold 34px ui-monospace, monospace");
+      T(g, 106, 90, WX.desc + " · feels " + WX.feels + "°", SC.ink, "11px ui-monospace, monospace");
+      T(g, 106, 108, WX.place, SC.muted, "10px ui-monospace, monospace");
+      T(g, 106, 126, "wind " + WX.wind + " km/h · humidity " + WX.hum + "%", SC.muted, "10px ui-monospace, monospace");
+      T(g, 10, 158, st.footer, SC.muted, "9.5px ui-monospace, monospace");
+    } else if (st.view === 1) {
+      T(g, 12, 46, "next 24 hours · temperature & rain %", SC.muted, "10px ui-monospace, monospace");
+      g.strokeStyle = SC.amber; g.lineWidth = 2; g.beginPath();
+      WX.hours.forEach(function (v, i) { const x = 12 + i * 12.6, y = 130 - v * 5; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }); g.stroke();
+      g.fillStyle = SC.blue;
+      WX.rain.forEach(function (v, i) { g.globalAlpha = 0.55; g.fillRect(12 + i * 12.6 - 2, 155 - v * 0.35, 6, v * 0.35); }); g.globalAlpha = 1;
+    } else if (st.view === 2) {
+      WX.days.forEach(function (d, i) {
+        const y = 46 + i * 17;
+        T(g, 12, y, d[0], SC.ink, "10.5px ui-monospace, monospace");
+        T(g, 62, y, d[1] + "° / " + d[2] + "°", SC.muted, "10px ui-monospace, monospace");
+        g.fillStyle = SC.dim; g.fillRect(130, y - 7, 130, 5);
+        g.fillStyle = d[3] === "sun" ? SC.amber : d[3] === "rain" ? SC.blue : SC.muted;
+        g.fillRect(130 + (d[1] + 5) * 5, y - 7, (d[2] - d[1]) * 5, 5);
+        sky(282, y - 4, d[3], 12);
+      });
+    } else {
+      if (st.asking && st.answer === null) {
+        T(g, 160, 90, "asking the oracle…", SC.amber, "bold 13px ui-monospace, monospace", "center");
+        T(g, 160, 110, "thinking", SC.muted, "10px ui-monospace, monospace", "center");
+      } else if (st.answer !== null) {
+        const a = ANSWERS[st.answer];
+        T(g, 16, 52, a.title, a.color, "bold 17px ui-monospace, monospace");
+        a.lines.forEach(function (l, i) { T(g, 16, 76 + i * 17, l, SC.ink, "11.5px ui-monospace, monospace"); });
+      } else {
+        T(g, 160, 92, "oracle idle", SC.muted, "12px ui-monospace, monospace", "center");
+        T(g, 160, 112, "double-click BUTTON for a haiku, or ask: umbrella?", SC.muted, "9.5px ui-monospace, monospace", "center");
+      }
+    }
+  }
+  function frame(t) { draw(t); requestAnimationFrame(frame); }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: rfid (R1-R6)
+function bootRfid(root) {
+  const sim = make("div", "sim");
+  const sf = screenFrame();
+  const row = make("div", "row");
+  const boot = make("button", "boot", "BUTTON"); boot.type = "button";
+  const views = make("div", "row");
+  const VIEWS = ["chip", "card", "trace", "memory", "credits", "edge"];
+  const NAMES = CFG.strings.views || VIEWS;
+  const specViews = CFG.strings.specViews || [0, 1, 2, 3, 4, 5];
+  const posOf = {}; specViews.forEach(function (v, i) { posOf[v] = i; });
+  const viewBtns = [];
+  specViews.forEach(function (v, i) { const b = make("button", "btn", String(i + 1)); b.type = "button"; b.title = NAMES[v] || VIEWS[v]; b.addEventListener("click", function () { setView(v, "view " + (i + 1)); }); viewBtns.push(b); views.appendChild(b); });
+  const flag = make("span", "flag");
+  row.appendChild(boot); row.appendChild(views); row.appendChild(flag);
+  const fields = make("div", "fieldbtns");
+  const FIELD = [["card", L.card || "card"], ["tag", L.tag || "tag"], ["both", L.both || "card + tag"], ["none", L.none || "no card"]];
+  const fieldBtns = [];
+  FIELD.forEach(function (f) { const b = make("button", "btn", esc(f[1])); b.type = "button"; b.addEventListener("click", function () { setField(f[0]); }); fieldBtns.push([f[0], b]); fields.appendChild(b); });
+  const cap = make("div", "caption"); cap.textContent = CFG.strings.caption || "";
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor", { tall: true });
+  const quickRow = make("div", "row");
+  sf.stage.appendChild(row); sf.stage.appendChild(fields); sf.stage.appendChild(sf.screen); sf.stage.appendChild(cap); sf.stage.appendChild(term.wrap); sf.stage.appendChild(quickRow);
+  sim.appendChild(sf.stage); root.appendChild(sim);
+  const g = ctx2d(sf.canvas);
+  const st = { view: specViews[0] || 0, field: "card", polling: true, taps: 0, uid: "9C4F6A0D", block4: "", credits: null, backup: null, flash: 0 };
+  function setView(v, via) {
+    if (!(v in posOf)) v = specViews[0];
+    st.view = v; viewBtns.forEach(function (b, i) { b.classList.toggle("on", specViews[i] === st.view); });
+    if (via) { term.you(via); term.line("[I][main.cpp] setView(): view " + (posOf[v] + 1) + ": " + VIEWS[v], "info"); }
+  }
+  function setField(f) {
+    st.field = f; fieldBtns.forEach(function (p) { p[1].classList.toggle("on", p[0] === f); });
+    term.line("[I][rfid_lab.h] setField(): " + ({ card: "card on the reader", tag: "key tag on the reader", both: "card and tag together", none: "field empty" })[f], "info");
+    if (f === "card") { st.uid = "9C4F6A0D"; st.taps++; st.flash = now() + 350; }
+    if (f === "tag") { st.uid = "9C4F2A1B"; st.taps++; st.flash = now() + 350; }
+    if (f === "both") { st.uid = "9C4F6A0D"; st.taps++; st.flash = now() + 350; term.line("[W][rfid_lab.h] inventory(): collision at bit 23 — two cards answered at once", "warn"); }
+    if (f === "none") { st.uid = ""; }
+  }
+  const engine = makeCommands(CFG.commands, term, function (input) {
+    const s = input.toLowerCase();
+    if (s === "poll off") { st.polling = false; term.line("[I][rfid_lab.h] run(): polling paused", "info"); return true; }
+    if (s === "poll on") { st.polling = true; term.line("[I][rfid_lab.h] run(): polling resumed", "info"); return true; }
+    if (s === "help") { term.line("RFID lab " + CFG.lessonId + " commands: chip reset selftest loopback regs spi gain timeout irq poll trace inventory dump read write credits edge", "plain"); return true; }
+    const w = s.match(/^write\s+(\d+)\s+(.+)$/);
+    if (w) { st.block4 = w[2].slice(0, 16); term.line("[I][rfid_lab.h] write(): block " + w[1] + " <- \"" + st.block4 + "\" (read back ok)", "info"); return false; }
+    const c = s.match(/^credits(?:\s+(init|add|use)\s+(\d+))?$/);
+    if (c) {
+      if (c[1] === "init") { st.credits = Number(c[2]); st.backup = Number(c[2]); }
+      else if (c[1] === "use") { const n = Number(c[2]); if (st.credits === null) { term.line("[W][rfid_lab.h] credits(): not initialised, run 'credits init 50' first", "warn"); return true; } if (n > st.credits) { term.line("[W][rfid_lab.h] credits(): only " + st.credits + " credits, can't use " + n + ": nothing is sent to the card", "warn"); return true; } st.backup = st.credits; st.credits -= n; }
+      else if (c[1] === "add") { const n = Number(c[2]); if (st.credits === null) { term.line("[W][rfid_lab.h] credits(): not initialised, run 'credits init 50' first", "warn"); return true; } st.backup = st.credits; st.credits += n; }
+      term.line("[I][rfid_lab.h] credits(): value " + (st.credits === null ? "—" : st.credits) + ", backup " + (st.backup === null ? "—" : st.backup), "info");
+      return false;
+    }
+    return false;
+  });
+  term.onCommand(function (raw) { engine.run(raw); });
+  quickButtons(CFG.commands, engine, { max: 5 }).childNodes.forEach(function (n) { quickRow.appendChild(n); });
+  let downAt = 0, clickTimer = null, clicks = 0;
+  boot.addEventListener("pointerdown", function () { downAt = now(); });
+  boot.addEventListener("pointerup", function () {
+    if (!downAt) return; const held = now() - downAt; downAt = 0;
+    if (held > 600) return engine.run("poll " + (st.polling ? "off" : "on"));
+    clicks++; clearTimeout(clickTimer);
+    clickTimer = setTimeout(function () { const dbl = clicks >= 2; clicks = 0; if (dbl) engine.run(st.view === 3 ? "dump" : st.view === 1 ? "inventory" : "selftest"); else { const i = specViews.indexOf(st.view); setView(specViews[(i + 1) % specViews.length], "button"); } }, 280);
+  });
+  term.line("[I][main.cpp] setup(): rfid-lab-" + CFG.lessonId.toLowerCase() + ": reader task on core 0. Type help for commands.", "info");
+  term.line("[I][rfid_lab.h] begin(): VersionReg 92h: MFRC522 v2.0, antenna on, gain 33 dB", "info");
+  setField("card"); setView(specViews[0]);
+  flag.textContent = st.polling ? (L.polling || "polling · " + (NAMES[st.view] || "")) : (L.paused || "polling paused");
+  function draw(t) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 19, "RFID LAB " + CFG.lessonId, SC.ink, "bold 11px ui-monospace, monospace");
+    T(g, 112, 19, NAMES[st.view] || VIEWS[st.view] || "", SC.muted, "10px ui-monospace, monospace");
+    if (st.flash > t) { g.beginPath(); g.arc(304, 14, 4, 0, 7); g.fillStyle = SC.trace; g.fill(); }
+    g.fillStyle = SC.dim; g.fillRect(0, 28, 320, 1);
+    const v = VIEWS[st.view];
+    if (v === "chip") {
+      g.strokeStyle = SC.muted; g.lineWidth = 1.5; g.strokeRect(116, 54, 88, 74);
+      for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(108, 62 + i * 10); g.lineTo(116, 62 + i * 10); g.moveTo(204, 62 + i * 10); g.lineTo(212, 62 + i * 10); g.stroke(); }
+      T(g, 160, 86, "MFRC522", SC.ink, "bold 11px ui-monospace, monospace", "center");
+      T(g, 160, 102, "v2.0 · 0x92", SC.trace, "10px ui-monospace, monospace", "center");
+      T(g, 160, 118, "13.56 MHz", SC.muted, "9.5px ui-monospace, monospace", "center");
+      T(g, 12, 158, "SPI 4 MHz · gain 33 dB · antenna on", SC.muted, "9.5px ui-monospace, monospace");
+    } else if (v === "card") {
+      const cx = 92, cy = 94; const on = st.field !== "none";
+      g.strokeStyle = on ? SC.trace : SC.dim; g.lineWidth = 1.5;
+      for (let r = 22; r <= 58; r += 12) { g.globalAlpha = on ? 1 - (r - 22) / 70 : 0.4; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
+      g.globalAlpha = 1;
+      if (on) { g.fillStyle = "#e9efe9"; g.fillRect(76, 78, 32, 32); T(g, 92, 98, st.uid ? st.uid.slice(-2) : "?", SC.paper, "bold 11px ui-monospace, monospace", "center"); }
+      T(g, 170, 58, "UID", SC.muted, "10px ui-monospace, monospace");
+      T(g, 170, 80, st.uid || "— no card —", on ? SC.trace : SC.coral, "bold 15px ui-monospace, monospace");
+      T(g, 170, 102, "taps " + st.taps, SC.muted, "10px ui-monospace, monospace");
+      T(g, 170, 120, st.polling ? "polling · 12 Hz" : "polling paused", st.polling ? SC.muted : SC.amber, "10px ui-monospace, monospace");
+      if (st.field === "both") T(g, 170, 140, "collision at bit 23", SC.amber, "10px ui-monospace, monospace");
+    } else if (v === "trace") {
+      const rows = ["> 52 WUPA", "< 04 00 ATQA", "> 93 20 ANTICOLL CL1", "< 9C 4F 6A 0D BCC", "> 93 70 SELECT CL1", "< 08 B6 SAK", "> 50 00 HLTA"];
+      rows.forEach(function (r, i) { T(g, 14, 50 + i * 16, r, i % 2 ? SC.trace : SC.amber, "10.5px ui-monospace, monospace"); });
+    } else if (v === "memory") {
+      for (let b = 0; b < 16; b++) {
+        const x = 12 + (b % 8) * 38, y = 44 + Math.floor(b / 8) * 24;
+        g.fillStyle = b === 0 ? SC.amber : b === 4 && st.block4 ? SC.trace : b === 8 && st.credits !== null ? SC.violet : SC.dim;
+        g.fillRect(x, y, 32, 16);
+        T(g, x + 16, y + 11, "b" + b, SC.paper, "bold 8.5px ui-monospace, monospace", "center");
+      }
+      T(g, 12, 112, "block 4: " + (st.block4 ? "\"" + st.block4 + "\"" : "(empty)"), SC.ink, "10px ui-monospace, monospace");
+      T(g, 12, 130, "block 8: " + (st.credits === null ? "—" : st.credits + " (backup " + st.backup + ")"), SC.ink, "10px ui-monospace, monospace");
+      T(g, 12, 152, "1K · 16 sectors · 64 blocks", SC.muted, "9.5px ui-monospace, monospace");
+    } else if (v === "credits") {
+      T(g, 160, 66, st.credits === null ? "—" : String(st.credits), "#fff", "bold 40px ui-monospace, monospace", "center");
+      T(g, 160, 88, "credits on block 8", SC.muted, "10px ui-monospace, monospace", "center");
+      T(g, 160, 110, "backup on block 9: " + (st.backup === null ? "—" : st.backup), SC.muted, "10.5px ui-monospace, monospace", "center");
+      T(g, 160, 140, "credits init 50 · use 3 · add 10", SC.muted, "9.5px ui-monospace, monospace", "center");
+    } else {
+      T(g, 12, 50, "EDGE LAB", SC.ink, "bold 12px ui-monospace, monospace");
+      ["spi", "crc", "irq", "timeout", "timing", "gain", "stress"].forEach(function (k, i) {
+        const x = 14 + i * 43, h = 24 + (i * 37 % 48);
+        g.fillStyle = i % 2 ? SC.trace : SC.amber; g.globalAlpha = 0.8; g.fillRect(x, 136 - h, 26, h); g.globalAlpha = 1;
+        T(g, x + 13, 152, k, SC.muted, "8.5px ui-monospace, monospace", "center");
+      });
+    }
+  }
+  function frame(t) { draw(t); requestAnimationFrame(frame); }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: door (R7)
+function bootDoor(root) {
+  const sim = make("div", "sim");
+  const sf = screenFrame();
+  const taps = make("div", "row");
+  const app = make("div", "row");
+  const TAP = [["white", L.tapWhite || "tap White card"], ["tag", L.tapTag || "tap Key tag"], ["stranger", L.tapStranger || "tap a stranger"]];
+  TAP.forEach(function (t) { const b = make("button", "btn", esc(t[1])); b.type = "button"; b.addEventListener("click", function () { doTap(t[0]); }); taps.appendChild(b); });
+  const blockBtn = make("button", "btn", esc(L.block || "Block White card")); blockBtn.type = "button";
+  const lockBtn = make("button", "btn", esc(L.lockdown || "Lockdown")); lockBtn.type = "button";
+  const openBtn = make("button", "btn", esc(L.open || "Open 5 s")); openBtn.type = "button";
+  const copyBtn = make("button", "btn", esc(L.copy || "Copy card data")); copyBtn.type = "button";
+  const nextBtn = make("button", "btn", esc(L.nextView || "Next view")); nextBtn.type = "button";
+  [blockBtn, lockBtn, openBtn, copyBtn, nextBtn].forEach(function (b) { app.appendChild(b); });
+  const cap = make("div", "caption"); cap.textContent = CFG.strings.caption || "";
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor", { tall: true });
+  sf.stage.appendChild(taps); sf.stage.appendChild(app); sf.stage.appendChild(sf.screen); sf.stage.appendChild(cap); sf.stage.appendChild(term.wrap);
+  sim.appendChild(sf.stage); root.appendChild(sim);
+  const g = ctx2d(sf.canvas);
+  const st = { mode: "locked", until: 0, name: "", why: "", lockdown: false, blocked: false, view: 0, copyUntil: 0, tagUses: 5, log: [] };
+  function clock() { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  function decide(key) {
+    if (st.lockdown) return "lockdown";
+    if (key === "stranger") return "unknown card";
+    if (key === "white" && st.blocked) return "blocked";
+    if (key === "tag" && st.tagUses <= 0) return "no uses left";
+    return "granted";
+  }
+  function doTap(key) {
+    const d = decide(key);
+    const name = key === "white" ? "White card" : key === "tag" ? "Key tag" : "04A1B2C3";
+    if (d === "granted" && key === "tag") st.tagUses--;
+    st.mode = d === "granted" ? "open" : "denied"; st.until = now() + (d === "granted" ? 5000 : 2000); st.name = name; st.why = d;
+    st.log.push({ t: clock(), who: name, d: d });
+    term.line("[I][door.h] event(): tap " + name + " " + d + (key === "tag" && d === "granted" ? " (uses left " + st.tagUses + ")" : ""), d === "granted" ? "info" : "warn");
+  }
+  blockBtn.addEventListener("click", function () { st.blocked = !st.blocked; blockBtn.classList.toggle("on", st.blocked); term.line('[I][door_api.h] PUT /api/card?uid=9C4F6A0D {"blocked":' + st.blocked + "} -> 200", "info"); });
+  lockBtn.addEventListener("click", function () { st.lockdown = !st.lockdown; lockBtn.classList.toggle("on", st.lockdown); term.line('[I][door_api.h] PUT /api/lockdown {"on":' + st.lockdown + "} -> 200", "info"); });
+  openBtn.addEventListener("click", function () { st.mode = "open"; st.until = now() + 5000; st.name = "the app"; st.why = "granted"; st.log.push({ t: clock(), who: "the app", d: "granted" }); term.line("[I][door.h] event(): opened from the app (the app)", "info"); });
+  copyBtn.addEventListener("click", function () {
+    if (now() < st.copyUntil) return;
+    st.view = 0; st.copyUntil = now() + 4000;
+    term.line('[I][door_api.h] POST /api/copy -> 202 {"job":9}', "info");
+    term.line("[I][door.h] copyStart(): copy: 6 blocks read from 9C4F2A1B; lay the card to copy onto within 20 s", "info");
+    setTimeout(function () { st.copyUntil = 0; st.log.push({ t: clock(), who: "Key tag", d: "data copied here" }); term.line("[I][door.h] event(): data copied here Key tag", "info"); term.line("[I][door.h] finish(): job 9: 6 of 6 blocks copied from White card onto 9C4F6A0D", "info"); }, CFG.calm ? 100 : 4000);
+  });
+  nextBtn.addEventListener("click", function () { st.view = (st.view + 1) % 3; });
+  term.line("[I][main.cpp] setup(): rfid-lab-r7: reader task on core 0. Type token for the app's .env, help for commands.", "info");
+  term.line("[I][registry.h] begin(): card list: 2 cards, lockdown off", "info");
+  term.line("[I][main.cpp] loop(): App: http://bench.local or http://192.168.178.57  (set BENCH_URL in door-app/.env)", "plain");
+  function frame(t) {
+    if (st.mode !== "locked" && t > st.until) st.mode = "locked";
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 20, "DOOR", SC.ink, "bold 13px ui-monospace, monospace");
+    T(g, 54, 20, ["door", "cards", "log"][st.view], SC.muted, "10px ui-monospace, monospace");
+    if (st.lockdown) { g.fillStyle = SC.amber; g.fillRect(226, 7, 76, 17); T(g, 264, 19, "LOCKDOWN", SC.paper, "bold 9.5px ui-monospace, monospace", "center"); }
+    g.fillStyle = SC.dim; g.fillRect(0, 29, 320, 1);
+    if (st.view === 0) {
+      if (t < st.copyUntil) { T(g, 160, 100, "lay the card to copy onto…", SC.amber, "bold 12px ui-monospace, monospace", "center"); }
+      else if (st.mode === "locked") {
+        g.strokeStyle = SC.muted; g.lineWidth = 2.5; g.strokeRect(140, 74, 40, 34); g.beginPath(); g.arc(160, 74, 14, Math.PI, 0); g.stroke();
+        T(g, 160, 98, "LOCKED", SC.muted, "bold 10px ui-monospace, monospace", "center");
+      } else {
+        const open = st.mode === "open";
+        g.strokeStyle = open ? SC.trace : SC.coral; g.lineWidth = 2.5; g.strokeRect(140, 74, 40, 34);
+        g.beginPath(); g.arc(open ? 180 : 160, 74, 14, Math.PI, 0); g.stroke();
+        T(g, 160, 130, open ? "OPEN" : "DENIED", open ? SC.trace : SC.coral, "bold 14px ui-monospace, monospace", "center");
+        T(g, 160, 148, st.name + (open ? "" : " · " + st.why), SC.muted, "10px ui-monospace, monospace", "center");
+      }
+    } else if (st.view === 1) {
+      const rows = [["White card", "resident", "9C4F6A0D", st.blocked ? "blocked" : "ok"], ["Key tag", "guest", "9C4F2A1B", st.tagUses + " uses"], ["Stranger", "—", "04A1B2C3", "not listed"]];
+      rows.forEach(function (r, i) { const y = 52 + i * 24; T(g, 12, y, r[0], SC.ink, "11px ui-monospace, monospace"); T(g, 120, y, r[1], SC.muted, "10px ui-monospace, monospace"); T(g, 190, y, r[2], SC.muted, "10px ui-monospace, monospace"); T(g, 308, y, r[3], r[3] === "ok" ? SC.trace : r[3] === "blocked" ? SC.coral : SC.amber, "10px ui-monospace, monospace", "right"); });
+    } else {
+      if (st.log.length === 0) T(g, 160, 100, "no events yet", SC.muted, "11px ui-monospace, monospace", "center");
+      st.log.slice(-6).forEach(function (e, i) { T(g, 12, 48 + i * 18, e.t, SC.muted, "10px ui-monospace, monospace"); T(g, 54, 48 + i * 18, e.who, SC.ink, "10.5px ui-monospace, monospace"); T(g, 200, 48 + i * 18, e.d, e.d === "granted" ? SC.trace : SC.coral, "10px ui-monospace, monospace"); });
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: friends (R8)
+function bootFriends(root) {
+  const sim = make("div", "sim");
+  const sf = screenFrame();
+  const taps = make("div", "row");
+  const give = make("div", "row");
+  const CAST = CFG.strings.cast || [];
+  const st = { view: 0, cards: [{ uid: "9C4F6A0D", number: 1, character: "fox", taps: 4 }, { uid: "9C4F2A1B", number: 2, character: "", taps: 0 }], show: null, showAt: -1e9 };
+  const tap1 = make("button", "btn", esc(L.tapCard1 || "tap card 1")); tap1.type = "button";
+  const tap2 = make("button", "btn", esc(L.tapCard2 || "tap card 2")); tap2.type = "button";
+  const tapNew = make("button", "btn", esc(L.tapNew || "tap a new card")); tapNew.type = "button";
+  const nextBtn = make("button", "btn", esc(L.nextView || "Next view")); nextBtn.type = "button";
+  [tap1, tap2, tapNew, nextBtn].forEach(function (b) { taps.appendChild(b); });
+  const whoSel = document.createElement("select"); whoSel.style.cssText = "padding:5px 8px;border-radius:7px;background:#1c2733;color:#dbe6f2;border:1px solid #33465e;font-size:11.5px";
+  CAST.forEach(function (c) { const o = document.createElement("option"); o.value = c.id; o.textContent = c.name; whoSel.appendChild(o); });
+  const cardSel = document.createElement("select"); cardSel.style.cssText = whoSel.style.cssText;
+  [["1", "card 1"], ["2", "card 2"]].forEach(function (c) { const o = document.createElement("option"); o.value = c[0]; o.textContent = c[1]; cardSel.appendChild(o); });
+  const giveBtn = make("button", "btn", esc(L.giveFriend || "Give friend")); giveBtn.type = "button";
+  give.appendChild(whoSel); give.appendChild(cardSel); give.appendChild(giveBtn);
+  const cap = make("div", "caption"); cap.textContent = CFG.strings.caption || "";
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor", { tall: true });
+  sf.stage.appendChild(taps); sf.stage.appendChild(give); sf.stage.appendChild(sf.screen); sf.stage.appendChild(cap); sf.stage.appendChild(term.wrap);
+  sim.appendChild(sf.stage); root.appendChild(sim);
+  const g = ctx2d(sf.canvas);
+  function friend(id) { return CAST.find(function (c) { return c.id === id; }); }
+  function announce(c, isNew, fromApp) { st.show = { card: c, isNew: isNew, fromApp: fromApp }; st.showAt = now(); st.view = 0; const f = friend(c.character); term.line("[I][tap_reader.h] announce(): " + (fromApp ? "show" : "tap") + " card " + c.number + " (" + c.uid + "): " + (f ? f.name : "nobody yet") + (isNew ? ", new card" : ""), "info"); }
+  function tap(which) {
+    let c = which === "new" ? null : st.cards[Number(which) - 1];
+    if (!c) {
+      if (st.cards.length >= 12) return term.line("[W][tap_reader.h] onTap(): the list is full (12 cards), forget one in the app", "warn");
+      c = { uid: Array.from({ length: 4 }, function () { return Math.floor(Math.random() * 256).toString(16).padStart(2, "0").toUpperCase(); }).join(""), number: st.cards.length + 1, character: "", taps: 0 };
+      st.cards.push(c); c.taps++; return announce(c, true, false);
+    }
+    c.taps++; announce(c, c.taps === 1, false);
+  }
+  tap1.addEventListener("click", function () { tap("1"); });
+  tap2.addEventListener("click", function () { tap("2"); });
+  tapNew.addEventListener("click", function () { tap("new"); });
+  nextBtn.addEventListener("click", function () { st.view = (st.view + 1) % 2; });
+  giveBtn.addEventListener("click", function () {
+    const c = st.cards[Number(cardSel.value) - 1]; if (!c) return;
+    c.character = whoSel.value;
+    term.line('[I][friends_api.h] PUT /api/card?uid=' + c.uid + ' {"character":"' + c.character + '"} -> 200', "info");
+    announce(c, false, true);
+  });
+  term.line("[I][main.cpp] setup(): rfid-lab-r8: reader task on core 0. Type token for the app's .env, help for commands.", "info");
+  term.line("[I][friends.h] begin(): friend list: 2 cards", "info");
+  term.line("[I][main.cpp] loop(): App: http://bench.local or http://192.168.178.57  (set BENCH_URL in friends-app/.env)", "plain");
+  function frame(t) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 20, "CARD FRIENDS", SC.ink, "bold 11px ui-monospace, monospace");
+    T(g, 118, 20, ["stage", "cards"][st.view], SC.muted, "10px ui-monospace, monospace");
+    g.fillStyle = SC.dim; g.fillRect(0, 29, 320, 1);
+    if (st.view === 0) {
+      if (!st.show) { T(g, 160, 96, "tap a card to meet its friend", SC.muted, "11px ui-monospace, monospace", "center"); }
+      else {
+        const c = st.show.card, f = friend(c.character); const cx = 160, cy = 92;
+        if (f) {
+          g.fillStyle = f.body; g.beginPath(); g.arc(cx, cy, 34, 0, 7); g.fill();
+          g.fillStyle = f.belly; g.beginPath(); g.ellipse(cx, cy + 10, 18, 20, 0, 0, 7); g.fill();
+          g.fillStyle = f.accent; g.beginPath(); g.arc(cx - 12, cy - 10, 4, 0, 7); g.arc(cx + 12, cy - 10, 4, 0, 7); g.fill();
+          T(g, cx, 148, f.name, SC.ink, "bold 12px ui-monospace, monospace", "center");
+          T(g, cx, 54, c.fromApp ? "from the app" : "tap card " + c.number, SC.muted, "9.5px ui-monospace, monospace", "center");
+        } else {
+          g.strokeStyle = SC.amber; g.lineWidth = 2; g.strokeRect(cx - 28, cy - 34, 56, 68);
+          T(g, cx, cy + 6, "?", SC.amber, "bold 30px ui-monospace, monospace", "center");
+          T(g, cx, 148, "New card! Give it a friend", SC.amber, "bold 11px ui-monospace, monospace", "center");
+        }
+      }
+    } else {
+      st.cards.forEach(function (c, i) {
+        const y = 48 + i * 20; const f = friend(c.character);
+        T(g, 12, y, "#" + c.number, SC.muted, "10.5px ui-monospace, monospace");
+        T(g, 40, y, c.uid, SC.ink, "10.5px ui-monospace, monospace");
+        T(g, 140, y, f ? f.name : "nobody yet", f ? SC.trace : SC.amber, "10.5px ui-monospace, monospace");
+        T(g, 308, y, "taps " + c.taps, SC.muted, "10px ui-monospace, monospace", "right");
+      });
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: ble (B1-B8)
+function bootBle(root) {
+  const sim = make("div", "sim");
+  const sf = screenFrame();
+  const row = make("div", "row");
+  const cap = make("div", "caption"); cap.textContent = CFG.strings.caption || "";
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor", { tall: true });
+  sf.stage.appendChild(sf.screen); sf.stage.appendChild(cap); sf.stage.appendChild(term.wrap); sf.stage.appendChild(row);
+  sim.appendChild(sf.stage); root.appendChild(sim);
+  const g = ctx2d(sf.canvas);
+  const ID = CFG.lessonId;
+  const st = { title: "ble-lab-" + ID.toLowerCase(), status: "NimBLE 2.5.1 up", sub: "advertising / scanning", pulse: 0, hue: 210, value: 0 };
+  const engine = makeCommands(CFG.commands, term, function (input) {
+    const s = input.toLowerCase();
+    if (s === "help") { term.line("Commands: " + (CFG.commands || []).filter(function (c) { return c.where !== "mac"; }).slice(0, 12).map(function (c) { return c.cmd; }).join(" | "), "plain"); return true; }
+    if (s.indexOf("connect") === 0) { st.status = "connected"; st.pulse = now(); }
+    if (s === "disconnect") { st.status = "disconnected"; }
+    if (s.indexOf("mode ") === 0) st.sub = s;
+    if (s.indexOf("interval ") === 0) st.sub = s;
+    if (s.indexOf("power ") === 0) st.sub = s;
+    if (s === "list") st.sub = "device list";
+    if (s.indexOf("pick ") === 0) st.sub = "inspecting device";
+    if (s === "bytes") st.sub = "packet bytes";
+    if (s.indexOf("tune ") === 0 || s === "play") { st.sub = s; st.hue = 270; }
+    return false;
+  });
+  term.onCommand(function (raw) { engine.run(raw); });
+  quickButtons(CFG.commands, engine, { max: 8, includeApp: true, includePhone: true }).childNodes.forEach(function (n) { row.appendChild(n); });
+  term.line("[I][main.cpp] setup(): " + st.title + ": NimBLE 2.5.1 up, address 5A:3C:1E:0B:9D:42", "info");
+  if (ID === "B1") term.line("+ active scan, 100/100 ms (100% listening)", "info");
+  if (ID === "B2") term.line("+ advertising: Bench B2, 100 ms interval, connectable", "info");
+  if (ID === "B3") term.line("+ advertising: Bench B3, waiting for a connection", "info");
+  if (ID === "B4") term.line("+ advertising: Bench B4, passkey display, bonding on", "info");
+  if (ID === "B5") term.line("+ advertising: Bench B5 (web app over Web Bluetooth)", "info");
+  if (ID === "B6") term.line("+ advertising: Bench B6 (HID over GATT: keyboard + media)", "info");
+  if (ID === "B7") term.line("+ advertising: Bench B7 (MIDI over BLE)", "info");
+  if (ID === "B8") term.line("+ scanning: looking for keyboards, mice and speakers", "info");
+  function frame(t) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 19, st.title.toUpperCase(), SC.ink, "bold 11px ui-monospace, monospace");
+    T(g, 310, 19, "BLE", SC.blue, "bold 11px ui-monospace, monospace", "right");
+    g.fillStyle = SC.dim; g.fillRect(0, 28, 320, 1);
+    const cx = 78, cy = 100;
+    if (ID === "B1") {
+      g.strokeStyle = SC.grid; for (let r = 16; r <= 60; r += 15) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
+      const a = CFG.calm ? 0.8 : (t / 1000) % 6.283; g.strokeStyle = SC.trace; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60); g.stroke();
+      [[-22, 16], [18, -24], [30, 22], [-8, -38], [-36, -6]].forEach(function (p, i) { g.beginPath(); g.arc(cx + p[0], cy + p[1], 3, 0, 7); g.fillStyle = i === 0 ? SC.trace : SC.amber; g.fill(); });
+      T(g, 160, 56, "RADAR", SC.muted, "10px ui-monospace, monospace");
+      T(g, 160, 76, st.sub, SC.trace, "bold 11px ui-monospace, monospace");
+      T(g, 160, 98, "devices heard: " + (14 + Math.floor((t / 3000) % 5)), SC.ink, "11px ui-monospace, monospace");
+      T(g, 160, 118, "strongest -42 dBm", SC.muted, "10px ui-monospace, monospace");
+    } else if (ID === "B2") {
+      for (let i = 0; i < 3; i++) { const k = CFG.calm ? i / 3 : ((t / 1200) + i / 3) % 1; g.strokeStyle = SC.blue; g.globalAlpha = 1 - k; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 10 + k * 52, 0, 7); g.stroke(); }
+      g.globalAlpha = 1; g.fillStyle = SC.blue; g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill();
+      T(g, 160, 56, "ADVERTISING", SC.muted, "10px ui-monospace, monospace");
+      T(g, 160, 76, "Bench " + ID, SC.trace, "bold 12px ui-monospace, monospace");
+      T(g, 160, 98, st.sub, SC.ink, "10.5px ui-monospace, monospace");
+      T(g, 160, 118, "uptime " + Math.floor(t / 1000) + " s", SC.muted, "10px ui-monospace, monospace");
+    } else if (ID === "B3" || ID === "B5") {
+      g.strokeStyle = SC.trace; g.lineWidth = 2; g.beginPath(); g.moveTo(40, cy); g.lineTo(280, cy); g.stroke();
+      g.fillStyle = SC.ink; g.beginPath(); g.arc(40, cy, 9, 0, 7); g.fill(); g.beginPath(); g.arc(280, cy, 9, 0, 7); g.fill();
+      const k = CFG.calm ? 0.5 : (t / 1000) % 1; g.fillStyle = SC.amber; g.beginPath(); g.arc(40 + k * 240, cy, 5, 0, 7); g.fill();
+      T(g, 40, 66, "BOARD", SC.muted, "9.5px ui-monospace, monospace", "center"); T(g, 280, 66, ID === "B3" ? "PHONE" : "APP", SC.muted, "9.5px ui-monospace, monospace", "center");
+      T(g, 160, 130, st.status === "connected" ? "connected · MTU 255 · 30 ms" : st.sub, st.status === "connected" ? SC.trace : SC.ink, "10.5px ui-monospace, monospace", "center");
+      T(g, 160, 150, "GATT: LED · Message · Button · Temperature", SC.muted, "9.5px ui-monospace, monospace", "center");
+    } else if (ID === "B4") {
+      g.strokeStyle = st.status === "connected" ? SC.trace : SC.violet; g.lineWidth = 3; g.strokeRect(128, 78, 64, 50); g.beginPath(); g.arc(160, 78, 20, Math.PI, 0); g.stroke();
+      T(g, 160, 110, "482915", SC.amber, "bold 15px ui-monospace, monospace", "center");
+      T(g, 160, 54, "PASSKEY ENTRY", SC.ink, "bold 11px ui-monospace, monospace", "center");
+      T(g, 160, 152, st.sub, SC.muted, "10px ui-monospace, monospace", "center");
+    } else if (ID === "B6") {
+      const keys = ["Q", "W", "E", "R", "T", "Y", "A", "S", "D", "F", "G", "H"];
+      keys.forEach(function (k, i) { const x = 18 + (i % 6) * 48, y = 64 + Math.floor(i / 6) * 34; const on = !CFG.calm && Math.floor(t / 350) % 12 === i; g.fillStyle = on ? SC.violet : SC.dim; g.fillRect(x, y, 40, 26); T(g, x + 20, y + 17, k, on ? "#fff" : SC.muted, "bold 11px ui-monospace, monospace", "center"); });
+      T(g, 160, 150, st.sub, SC.muted, "10px ui-monospace, monospace", "center");
+    } else if (ID === "B7") {
+      const notes = ["C", "D", "E", "F", "G", "A", "B", "C"];
+      notes.forEach(function (n, i) { const on = !CFG.calm && Math.floor(t / 300) % 8 === i; g.fillStyle = on ? SC.violet : "#e6ecf5"; g.fillRect(24 + i * 34, 70, 28, 66); T(g, 38 + i * 34, 152, n, SC.muted, "9.5px ui-monospace, monospace", "center"); if (on) { g.fillStyle = SC.violet; g.fillRect(24 + i * 34, 70, 28, 66); } });
+      T(g, 160, 52, "MIDI · piano roll", SC.muted, "10px ui-monospace, monospace", "center");
+      T(g, 160, 160, st.sub, SC.muted, "9.5px ui-monospace, monospace", "center");
+    } else {
+      g.fillStyle = SC.dim; g.fillRect(60, 58, 200, 78);
+      T(g, 160, 86, st.sub, SC.ink, "10.5px ui-monospace, monospace", "center");
+      T(g, 160, 108, st.status === "connected" ? "hosting: keyboard" : "waiting for a keyboard…", st.status === "connected" ? SC.trace : SC.amber, "11px ui-monospace, monospace", "center");
+      T(g, 160, 150, "6-digit code: 482915", SC.muted, "10px ui-monospace, monospace", "center");
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== WIDGET: sound (S1-S8)
+function bootSound(root) {
+  const sim = make("div", "sim");
+  const sf = screenFrame();
+  const row = make("div", "row");
+  const cap = make("div", "caption"); cap.textContent = CFG.strings.caption || "";
+  const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor", { tall: true });
+  sf.stage.appendChild(sf.screen); sf.stage.appendChild(cap); sf.stage.appendChild(term.wrap); sf.stage.appendChild(row);
+  sim.appendChild(sf.stage); root.appendChild(sim);
+  const g = ctx2d(sf.canvas);
+  const ID = CFG.lessonId;
+  const st = { mic: "KY-037", level: 22, peak: 30, unit: "dB", limit: 75, alarm: false, label: "", mode: "" };
+  const engine = makeCommands(CFG.commands, term, function (input) {
+    const s = input.toLowerCase();
+    if (s === "help") { term.line("Commands: " + (CFG.commands || []).filter(function (c) { return c.where !== "mac"; }).slice(0, 14).map(function (c) { return c.cmd; }).join(" | "), "plain"); return true; }
+    if (s.indexOf("mic ") === 0) st.mic = s.split(" ")[1].toUpperCase();
+    if (s.indexOf("thresh ") === 0) st.limit = Number(s.split(" ")[1]) || 20;
+    if (s.indexOf("limit ") === 0) st.limit = Number(s.split(" ")[1]) || 75;
+    if (s.indexOf("units ") === 0) st.unit = s.split(" ")[1].toUpperCase();
+    if (s.indexOf("vol ") === 0) st.label = s;
+    if (s.indexOf("fx ") === 0 || s.indexOf("wave ") === 0 || s.indexOf("tune ") === 0 || s.indexOf("chord ") === 0) st.label = s;
+    if (s === "arm") st.label = "ARMED";
+    if (s === "knock set" || s === "knock play") st.label = s;
+    if (s === "test") st.label = "test pattern";
+    if (s === "learn") st.label = "learning 1 of 5";
+    return false;
+  });
+  term.onCommand(function (raw) { engine.run(raw); });
+  quickButtons(CFG.commands, engine, { max: 8, includeApp: true, includePhone: true }).childNodes.forEach(function (n) { row.appendChild(n); });
+  term.line("[I][main.cpp] setup(): sound-lab-" + ID.toLowerCase() + ": microphone on ADC1, 16 kHz, 16-bit samples", "info");
+  term.line("[I][main.cpp] loop(): sampler 16000 Hz, frames dropped 0, DMA overruns 0", "info");
+  function frame(t) {
+    g.fillStyle = SC.paper; g.fillRect(0, 0, 320, 170);
+    T(g, 10, 19, "SOUND LAB " + ID, SC.ink, "bold 11px ui-monospace, monospace");
+    T(g, 310, 19, "16 kHz", SC.muted, "10px ui-monospace, monospace", "right");
+    g.fillStyle = SC.dim; g.fillRect(0, 28, 320, 1);
+    const tt = CFG.calm ? 1.2 : t / 1000;
+    // waveform
+    g.strokeStyle = SC.pink; g.lineWidth = 1.6; g.beginPath();
+    for (let x = 0; x <= 320; x += 2) {
+      const env = 0.35 + 0.65 * Math.abs(Math.sin(x / 40 + tt * 0.7));
+      const y = 92 + (Math.sin(x / 9 + tt * 8) * 16 + Math.sin(x / 4.3 - tt * 5) * 7) * env;
+      if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+    const level = clamp(28 + Math.sin(tt * 1.7) * 12 + Math.sin(tt * 4.3) * 5, 0, 110);
+    st.level = level; st.peak = Math.max(level, st.peak * 0.995);
+    if (ID === "S5") {
+      for (let i = 0; i < 16; i++) { const h = 10 + Math.abs(Math.sin(i * 1.7 + tt * 0.4)) * 55 * (i === 3 ? 1.4 : 1); g.fillStyle = i === 3 ? SC.amber : SC.trace; g.fillRect(16 + i * 18, 138 - h, 12, h); }
+      T(g, 10, 158, "FFT 512 · 31 Hz/bin · peak " + (1000 + Math.round(Math.abs(Math.sin(tt)) * 800)) + " Hz", SC.muted, "9.5px ui-monospace, monospace");
+    } else if (ID === "S7" || ID === "S8") {
+      T(g, 160, 60, st.label || (ID === "S7" ? "synth ready · note A4 440 Hz" : "say \"hello parrot\""), SC.ink, "bold 12px ui-monospace, monospace", "center");
+      T(g, 160, 82, ID === "S7" ? "wave square · vol 20 · ADSR 1 300 0 50" : "voice: chipmunk · echo off", SC.muted, "10px ui-monospace, monospace", "center");
+      T(g, 160, 158, st.mic, SC.muted, "9.5px ui-monospace, monospace", "center");
+    } else {
+      T(g, 10, 46, st.mic + (st.mic === "INMP441" ? " (I2S)" : " (analog)"), SC.trace, "10.5px ui-monospace, monospace");
+      T(g, 310, 46, st.label || st.unit, SC.amber, "10px ui-monospace, monospace", "right");
+      T(g, 10, 158, "level " + level.toFixed(1) + " " + (st.unit === "SPL" ? "dB SPL" : "dB") + " · peak " + st.peak.toFixed(1), SC.ink, "10px ui-monospace, monospace");
+      g.fillStyle = SC.dim; g.fillRect(10, 140, 300, 6); g.fillStyle = level > 60 ? SC.coral : SC.trace; g.fillRect(10, 140, 300 * clamp(level / 100, 0, 1), 6);
+      g.fillStyle = SC.amber; g.fillRect(10 + 300 * clamp(st.limit / 100, 0, 1), 136, 2, 14);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================== boot dispatcher
+(function boot() {
+  const root = document.getElementById("app");
+  if (!CFG) { root.textContent = "Missing simulator config"; return; }
+  const map = {
+    usb: bootUsb, hello: bootHello, led: bootLed, display: bootDisplay, showcase: bootShowcase,
+    wifi: bootWifi, phone: bootPhone, weather: bootWeather, rfid: bootRfid, door: bootDoor,
+    friends: bootFriends, ble: bootBle, sound: bootSound
+  };
+  const fn = map[CFG.widget];
+  if (!fn) {
+    // generic fallback: commands + terminal only
+    const term = makeTerminal(CFG.strings.terminalTitle || "$ uv run pio device monitor", { tall: true });
+    const row = make("div", "row");
+    const engine = makeCommands(CFG.commands, term);
+    term.onCommand(function (raw) { engine.run(raw); });
+    quickButtons(CFG.commands, engine, { max: 8, includeApp: true, includePhone: true }).childNodes.forEach(function (n) { row.appendChild(n); });
+    root.appendChild(row); root.appendChild(term.wrap);
+    term.line("[I] " + (CFG.title || "Simulator") + " ready.", "info");
+    return;
+  }
+  fn(root);
+})();
+</script>
+</body>
+</html>
